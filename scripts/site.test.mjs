@@ -8,7 +8,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { after, test } from 'node:test';
 
 const published = mkdtempSync(join(tmpdir(), 'homepage-'));
@@ -54,9 +54,17 @@ test('公開すると、見本が消えて検索結果に載る', () => {
   assert.ok(pages.some(({ file }) => file === 'index.html'));
   for (const { file, html } of pages) {
     assert.ok(!html.includes('noindex'), `${file} が検索よけのまま`);
-    for (const word of [...samples, '見本', '準備中']) {
+    for (const word of [...samples, '見本']) {
       assert.ok(!html.includes(word), `${file} に「${word}」が残っている`);
     }
   }
   assert.deepEqual(brokenLinks(published), []);
+
+  const samplePhotos = globSync('src/content/photo/*.md')
+    .filter((file) => /^sample: true$/m.test(readFileSync(file, 'utf8')))
+    .map((file) => basename(file, '.md'));
+  const leaked = globSync('_astro/*', { cwd: published }).filter((file) =>
+    samplePhotos.some((name) => basename(file).startsWith(`${name}.`)),
+  );
+  assert.deepEqual(leaked, [], '見本の画像が残っている');
 });

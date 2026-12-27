@@ -42,3 +42,18 @@ test.describe('動きを減らす設定でないとき', () => {
     await expect(page.locator('html')).toHaveAttribute('data-smooth', 'true');
   });
 });
+
+test('写真を開き、矢印キーで次の写真に移って戻れる', async ({ page }) => {
+  await page.goto('/photo/');
+  await page.getByRole('main').getByRole('link').first().click();
+  const title = page.getByRole('heading', { level: 1 });
+  const first = await title.innerText();
+
+  await page.keyboard.press('ArrowRight');
+  await expect(title).not.toHaveText(first);
+  await page.keyboard.press('ArrowLeft');
+  await expect(title).toHaveText(first);
+
+  await page.getByRole('link', { name: '一覧に戻る' }).click();
+  await expect(page).toHaveURL('/photo/');
+});

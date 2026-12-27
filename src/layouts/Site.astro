@@ -9,14 +9,12 @@ interface Props {
 }
 
 const path = Astro.url.pathname;
-const items = (await getSections())
-  .filter(({ open }) => open)
-  .map(({ label, href, d }) => ({
-    label,
-    href,
-    d,
-    current: path.startsWith(href),
-  }));
+const items = (await getSections()).map(({ label, href, d }) => ({
+  label,
+  href,
+  d,
+  current: path.startsWith(href),
+}));
 ---
 
 <Base {...Astro.props}>
@@ -46,10 +44,21 @@ const items = (await getSections())
   }
 
   /* ページを移るとき、ゆっくり入れ替わる。使う宣言は Base の <head> にある */
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     animation-duration: var(--duration-calm);
     animation-timing-function: var(--ease-calm);
+  }
+  /* 縦横の比が違う絵どうしでも、ゆがまずに広がる */
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    height: 100%;
+    object-fit: cover;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    height: auto;
   }
   @media (prefers-reduced-motion: reduce) {
     ::view-transition-group(*),

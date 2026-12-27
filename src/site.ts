@@ -37,7 +37,7 @@ const sections = [
   },
 ] as const;
 
-/** 中身がまだないものは open が false。公開したあとは、それも含まない */
+/** 中身があるものだけを返す */
 export async function getSections() {
   const all = await Promise.all(
     sections.map(async (section, desk) => ({
@@ -45,13 +45,14 @@ export async function getSections() {
       href: `/${section.name}/`,
       /** 入り口の机の絵の、左から何番目が見えるか */
       desk,
-      // 写真のページができるまで、写真は開かない
-      open:
-        section.name !== 'photo' && (await getEntries(section.name)).length > 0,
+      entries: await getEntries(section.name),
     })),
   );
-  return all.filter(({ open }) => open || !PUBLISHED);
+  return all.filter(({ entries }) => entries.length > 0);
 }
+
+/** 同じ写真だと示す名前。ページを移るときに、その写真が次の画面へ広がる */
+export const photoName = (id: string) => `view-transition-name: photo-${id}`;
 
 // Markdown の日付は世界標準時の0時として読まれるので、同じ時間帯で書き出す
 const day = (options: Intl.DateTimeFormatOptions) => {

@@ -1,17 +1,18 @@
 ---
+import { Image } from 'astro:assets';
 import Cover from '../art/Cover.astro';
 import Desk from '../art/Desk.astro';
 import Scene from '../art/Scene.astro';
 import SampleNote from '../components/SampleNote.astro';
 import Site from '../layouts/Site.astro';
-import { Button, Lead, List, ListItem, Tag } from '../sigureni';
-import { getEntries, getSections, shortDate } from '../site';
+import { Button, Lead, List, ListItem } from '../sigureni';
+import { getSections, photoName, shortDate } from '../site';
 
 const sections = await getSections();
-const updates = [
-  ...(await getEntries('blog')).map((e) => ({ ...e, from: 'ブログ' })),
-  ...(await getEntries('favorites')).map((e) => ({ ...e, from: 'お気に入り' })),
-]
+const updates = sections
+  .flatMap(({ label, entries }) =>
+    entries.map((entry) => ({ ...entry, from: label })),
+  )
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
   .slice(0, 4);
 const [latest, ...rest] = updates;
@@ -45,10 +46,13 @@ const label = ({ from, data }: (typeof updates)[number]) =>
     aria-label="サイトの入り口"
     style={`--count: ${Math.max(2, sections.length)}`}
   >
-    {sections.map(({ label, note, href, desk, open }) => (
+    {sections.map(({ name, label, note, href, desk, entries }) => (
       <li>
-        <a class="pane" href={open ? href : undefined}>
-          <span class="glass" style={`--desk: ${desk}`}>
+        <a class="pane" href={href}>
+          <span
+            class="glass"
+            style={`--desk: ${desk};${name === 'photo' ? photoName(entries[0].id) : ''}`}
+          >
             <svg class="wide" aria-hidden="true">
               <use href="#desk-wide" />
             </svg>
@@ -58,16 +62,12 @@ const label = ({ from, data }: (typeof updates)[number]) =>
           </span>
           <div class="text">
             <h2 class="heading">{label}</h2>
-            {open ? (
-              <p class="go caption sig-soft">
-                {note}
-                <svg class="sig-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 12h14M13 18l6-6M13 6l6 6" />
-                </svg>
-              </p>
-            ) : (
-              <Tag>準備中</Tag>
-            )}
+            <p class="go caption sig-soft">
+              {note}
+              <svg class="sig-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h14M13 18l6-6M13 6l6 6" />
+              </svg>
+            </p>
           </div>
         </a>
       </li>
@@ -84,9 +84,20 @@ const label = ({ from, data }: (typeof updates)[number]) =>
         title={latest.data.title}
         description={latest.data.description}
       >
-        <Scene slot="scene" name={latest.data.art} />
+        {'image' in latest.data ? (
+          <Image
+            slot="scene"
+            class="sig-scene"
+            src={latest.data.image}
+            alt={latest.data.alt}
+            widths={[480, 960, 1440]}
+            sizes="(min-width: 720px) 512px, 100vw"
+          />
+        ) : (
+          <Scene slot="scene" name={latest.data.art} />
+        )}
         <Button slot="action" variant="primary" href={latest.href}>
-          続きを読む
+          {'image' in latest.data ? '写真を見る' : '続きを読む'}
         </Button>
       </Lead>
       {rest.length > 0 && (
@@ -98,7 +109,18 @@ const label = ({ from, data }: (typeof updates)[number]) =>
                 title={entry.data.title}
                 note={label(entry)}
               >
-                <Cover name={entry.data.art} />
+                {'image' in entry.data ? (
+                  <Image
+                    class="sig-row__cover"
+                    src={entry.data.image}
+                    alt=""
+                    width={168}
+                    height={222}
+                    fit="cover"
+                  />
+                ) : (
+                  <Cover name={entry.data.art} />
+                )}
               </ListItem>
             ))}
           </List>
@@ -165,7 +187,7 @@ const label = ({ from, data }: (typeof updates)[number]) =>
     gap: var(--space-4);
     padding: var(--space-16) var(--space-4) 0 0;
   }
-  .pane[href]:hover .heading {
+  .pane:hover .heading {
     text-decoration: underline;
     text-underline-offset: 5px;
     text-decoration-thickness: 1px;

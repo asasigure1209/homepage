@@ -3,15 +3,18 @@ import { z } from 'astro/zod';
 import { defineCollection } from 'astro:content';
 import { artNames } from './art/shapes';
 
-const entry = z.object({
+const base = z.object({
   title: z.string(),
   date: z.coerce.date(),
-  kind: z.string(),
-  /** 記事の書き出しか、好きな理由。一覧には1行目だけを出す */
+  /** 記事の書き出し、好きな理由、写真のひとこと。一覧には1行目だけを出す */
   description: z.string(),
-  art: z.enum(artNames).default('after-rain'),
   /** 見本。公開すると、どのページにも出なくなる */
   sample: z.boolean().default(false),
+});
+
+const entry = base.extend({
+  kind: z.string(),
+  art: z.enum(artNames).default('after-rain'),
 });
 
 export const collections = {
@@ -25,5 +28,14 @@ export const collections = {
       /** 「とくに好きなもの」に大きく出す。4つまで */
       best: z.boolean().default(false),
     }),
+  }),
+  photo: defineCollection({
+    loader: glob({ base: './src/content/photo', pattern: '*.md' }),
+    schema: ({ image }) =>
+      base.extend({
+        image: image(),
+        /** 写っているものの説明。画像を見られない人に読み上げられる */
+        alt: z.string(),
+      }),
   }),
 };

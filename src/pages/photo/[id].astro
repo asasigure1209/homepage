@@ -1,0 +1,118 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import { Image } from 'astro:assets';
+import Site from '../../layouts/Site.astro';
+import { Button } from '../../sigureni';
+import { fullDate, getEntries, photoName } from '../../site';
+
+export const getStaticPaths = (async () => {
+  const photos = await getEntries('photo');
+  return photos.map((photo, i) => ({
+    params: { id: photo.id },
+    props: {
+      photo,
+      count: `${i + 1}/${photos.length}`,
+      // 端まで行くと、反対の端に続く
+      previous: photos.at(i - 1)!,
+      next: photos[(i + 1) % photos.length],
+    },
+  }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { photo, count, previous, next } = Astro.props;
+const { title, date, description, image, alt, sample } = photo.data;
+const ratio = image.width / image.height;
+---
+
+<Site title={`${title} | asasigure`} description={description}>
+  <figure class:list={{ tall: ratio < 1.25 }} style={`--ratio: ${ratio}`}>
+    <Image
+      src={image}
+      alt={alt}
+      widths={[480, 960, 1440, 1920]}
+      sizes="(min-width: 1008px) 960px, 100vw"
+      style={photoName(photo.id)}
+      priority
+    />
+    <figcaption>
+      <h1 class="title">{title}</h1>
+      <p class="reading sig-soft">{description}</p>
+      <p class="caption sig-muted">
+        {fullDate(date)}・{count}
+        {sample && '・見本'}
+      </p>
+      <div class="turn">
+        {next !== photo && (
+          <>
+            <Button href={previous.href} data-key="ArrowLeft">
+              前の写真
+            </Button>
+            <Button href={next.href} data-key="ArrowRight">
+              次の写真
+            </Button>
+          </>
+        )}
+        <Button variant="quiet" href="/photo/">
+          一覧に戻る
+        </Button>
+      </div>
+    </figcaption>
+  </figure>
+</Site>
+
+<script>
+  document.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    document
+      .querySelector<HTMLAnchorElement>(`a[data-key="${event.key}"]`)
+      ?.click();
+  });
+</script>
+
+<style>
+  figure {
+    margin-top: var(--space-16);
+  }
+  img {
+    display: block;
+    width: min(100%, calc(70vh * var(--ratio)));
+    height: auto;
+    margin-inline: auto;
+    border-radius: var(--radius-l);
+    background: var(--surface-tint);
+  }
+  figcaption {
+    display: grid;
+    gap: var(--space-8);
+    padding-top: var(--space-24);
+  }
+  .turn {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-12);
+    padding-top: var(--space-16);
+  }
+  .turn > :global(:last-child) {
+    grid-column: 1 / -1;
+  }
+  @media (min-width: 720px) {
+    figure {
+      margin-top: var(--space-40);
+    }
+    .tall {
+      display: flex;
+      align-items: center;
+      gap: var(--space-64);
+    }
+    .tall img {
+      flex: none;
+      width: min(52%, calc(70vh * var(--ratio)));
+      margin: 0;
+    }
+    .turn {
+      display: flex;
+    }
+  }
+</style>
