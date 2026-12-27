@@ -1,0 +1,254 @@
+---
+import AfterRain from '../art/AfterRain.astro';
+import Cover from '../art/Cover.astro';
+import Base from '../layouts/Base.astro';
+import {
+  Button,
+  Feature,
+  FeatureList,
+  Filter,
+  Lead,
+  List,
+  ListItem,
+  Menu,
+  Nav,
+  Tag,
+  ThemeSwitch,
+} from '../sigureni';
+
+const sites = [
+  {
+    label: 'ブログ',
+    href: '/blog',
+    d: 'M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4M13.5 6.5l4 4',
+  },
+  {
+    label: 'お気に入り',
+    href: '/favorites',
+    d: 'M4 5.6h13v10a4.5 4.5 0 0 1-4.5 4.5h-4A4.5 4.5 0 0 1 4 15.6zM17 9.1h1a3 3 0 0 1 0 6h-1',
+  },
+  {
+    label: '写真',
+    href: '/photo',
+    d: 'M15 8h.01M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 16l5-5c.9-.9 2.1-.9 3 0l5 5M14 14l1-1c.9-.9 2.1-.9 3 0l3 3',
+  },
+];
+---
+
+<Base title="sigureni | asasigure">
+  <div class="page">
+    <Nav name="asasigure" href="/">
+      <img slot="logo" src="/icon.png" width="32" height="32" alt="" />
+      <Menu label="メニュー" id="site-menu" items={sites}>
+        <ThemeSwitch />
+      </Menu>
+    </Nav>
+
+    <main>
+      <Lead
+        eyebrow="デザインシステム"
+        title="sigureni"
+        description="雨上がりの静けさを手本にした、このサイトの部品です"
+      >
+        <AfterRain slot="scene" />
+        <Button slot="action" variant="primary" href="#button">
+          部品を見る
+        </Button>
+      </Lead>
+
+      <section id="button">
+        <h2 class="heading">Button</h2>
+        <p class="reading sig-soft">
+          押して何かを始めるときに使います。主ボタンは1画面に1つだけ置きます。
+        </p>
+        <Button variant="primary">続きを読む</Button>
+        <div class="row">
+          <Button>あとで読む</Button>
+          <Button variant="quiet">一覧に戻る</Button>
+          <Button variant="danger">削除する</Button>
+        </div>
+      </section>
+
+      <section id="tag">
+        <h2 class="heading">Tag</h2>
+        <p class="reading sig-soft">
+          分類を短く添えるときに使います。押して絞り込むなら Filter を使います。
+        </p>
+        <div class="row">
+          <Tag>散歩</Tag>
+          <Tag>天気</Tag>
+          <Tag>下書き</Tag>
+        </div>
+      </section>
+
+      <section id="nav">
+        <h2 class="heading">Nav</h2>
+        <p class="reading sig-soft">
+          画面の上で、3〜4個の行き先を行き来するときに使います。
+        </p>
+        <Nav
+          name="asasigure"
+          href="/"
+          links={[
+            { label: '今朝', href: '#nav', current: true },
+            { label: '記録', href: '#list' },
+            { label: 'わたし', href: '#lead' },
+          ]}
+        />
+      </section>
+
+      <section id="menu">
+        <h2 class="heading">Menu</h2>
+        <p class="reading sig-soft">
+          2〜6個の項目を、ひとつのボタンにまとめるときに使います。
+        </p>
+        <Menu label="メニューの見本" id="sample-menu" items={sites} />
+      </section>
+
+      <section id="theme-switch">
+        <h2 class="heading">ThemeSwitch</h2>
+        <p class="reading sig-soft">
+          明るい表示と暗い表示を切り替えます。Menu
+          の一番下か、設定の画面に1つだけ置きます。
+        </p>
+        <div class="narrow">
+          <ThemeSwitch />
+        </div>
+      </section>
+
+      <section id="lead">
+        <h2 class="heading">Lead</h2>
+        <p class="reading sig-soft">
+          いちばん大事な1つを、画面の一番上で見せるときに使います。このページの一番上が見本です。
+        </p>
+      </section>
+
+      <section id="feature">
+        <h2 class="heading">Feature</h2>
+        <p class="reading sig-soft">
+          とくに見てほしいものを、絵と文章で大きく紹介するときに使います。1画面に4つまでです。
+        </p>
+        <FeatureList>
+          <Feature href="#feature" kind="散歩" title="時雨のあとの道">
+            <AfterRain slot="scene" />
+            雲が切れて、水たまりに朝の光が映っていた。
+          </Feature>
+          <Feature href="#feature" kind="天気" title="雲の切れ間">
+            <AfterRain slot="scene" />
+            遠くの山から、少しずつ明るくなっていった。
+          </Feature>
+        </FeatureList>
+      </section>
+
+      <section id="list">
+        <h2 class="heading">List</h2>
+        <p class="reading sig-soft">
+          絵と名前を並べるときに使います。枠や線は付けず、余白だけで分けます。
+        </p>
+        <List wide>
+          <ListItem href="#list" title="雲の切れ間" note="2分で読めます">
+            <Cover name="book" />
+          </ListItem>
+          <ListItem href="#list" title="落ち葉と水たまり" note="4分で読めます">
+            <Cover name="nature" />
+          </ListItem>
+          <ListItem href="#list" title="かさを持って出る" note="3分で読めます">
+            <Cover name="umbrella" />
+          </ListItem>
+        </List>
+      </section>
+
+      <section id="filter">
+        <h2 class="heading">Filter</h2>
+        <p class="reading sig-soft">
+          一覧を分類で絞り込むときに使います。分類が1種類しかなければ出ません。
+        </p>
+        <div class="stack">
+          <Filter
+            label="分類で絞り込む"
+            kinds={['散歩', '食べもの', '道具']}
+            controls="filtered"
+          />
+          <List wide id="filtered">
+            <ListItem
+              href="#filter"
+              kind="散歩"
+              title="落ち葉と水たまり"
+              note="風が吹くたびに、水たまりの葉が向きを変えていた"
+            >
+              <Cover name="nature" />
+            </ListItem>
+            <ListItem
+              href="#filter"
+              kind="食べもの"
+              title="朝のカフェラテ"
+              note="雨の日は、少しだけ熱くする"
+            >
+              <Cover name="drink" />
+            </ListItem>
+            <ListItem
+              href="#filter"
+              kind="道具"
+              title="軽い折りたたみ傘"
+              note="かばんに入れたまま忘れていられる軽さ"
+            >
+              <Cover name="umbrella" />
+            </ListItem>
+            <ListItem
+              href="#filter"
+              kind="道具"
+              title="雨の日のレコード"
+              note="針を落とす音まで聞こえる"
+            >
+              <Cover name="music" />
+            </ListItem>
+          </List>
+        </div>
+      </section>
+    </main>
+  </div>
+</Base>
+
+<script>
+  import '../sigureni/filter.ts';
+</script>
+
+<style>
+  .page {
+    max-width: calc(var(--page-max) + var(--space-24) * 2);
+    margin: 0 auto;
+    padding: 0 var(--space-24) var(--space-64);
+  }
+  section[id] {
+    padding-top: var(--space-64);
+  }
+  section > .heading {
+    margin: 0;
+  }
+  section > .reading {
+    max-width: var(--text-max);
+    margin: var(--space-8) 0 var(--space-24);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-12);
+  }
+  :global(.sig-button) + .row {
+    margin-top: var(--space-16);
+  }
+  .narrow {
+    max-width: 264px;
+    margin-left: calc(var(--space-12) * -1);
+  }
+  .stack {
+    display: grid;
+    gap: var(--space-32);
+  }
+  /* 狭い画面では、景色を画面の端まで広げる */
+  @media (max-width: 719px) {
+    main > :global(.sig-lead) {
+      margin-inline: calc(var(--space-24) * -1);
+    }
+  }
+</style>
