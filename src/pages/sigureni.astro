@@ -48,7 +48,7 @@ const sites = [
       <Lead
         eyebrow="デザインシステム"
         title="sigureni"
-        description="雨上がりの静けさを手本にした、このサイトの部品です"
+        description="雨上がりの静けさを手本にした、このサイトの部品です。"
       >
         <AfterRain slot="scene" />
         <Button slot="action" variant="primary" href="#button">
@@ -119,8 +119,18 @@ const sites = [
       <section id="lead">
         <h2 class="heading">Lead</h2>
         <p class="reading sig-soft">
-          いちばん大事な1つを、画面の一番上で見せるときに使います。このページの一番上が見本です。
+          いちばん大事な1つを、大きな絵と文章で見せるときに使います。このページの一番上のように、ページ名を兼ねると題名が大きくなります。
         </p>
+        <Lead
+          heading="h3"
+          kind="散歩"
+          title="時雨のあとの道"
+          description="雲が切れて、水たまりに朝の光が映っていた。風が吹くたびに、光が細かく揺れた。"
+          note="12月26日"
+        >
+          <AfterRain slot="scene" />
+          <Button slot="action">あとで読む</Button>
+        </Lead>
       </section>
 
       <section id="feature">
@@ -244,11 +254,5 @@ const sites = [
   .stack {
     display: grid;
     gap: var(--space-32);
-  }
-  /* 狭い画面では、景色を画面の端まで広げる */
-  @media (max-width: 719px) {
-    main > :global(.sig-lead) {
-      margin-inline: calc(var(--space-24) * -1);
-    }
   }
 </style>
