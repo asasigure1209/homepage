@@ -76,7 +76,7 @@ test.describe('メニュー', () => {
     await page.getByRole('button', { name: 'メニューの見本' }).click();
     const link = page
       .getByRole('navigation', { name: 'メニューの見本' })
-      .getByRole('link', { name: 'ブログ' });
+      .getByRole('link', { name: '一覧' });
     await expect(link).toBeInViewport({ ratio: 1 });
 
     await page.mouse.click(2, 2);

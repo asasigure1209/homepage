@@ -17,4 +17,27 @@ npm run format   # 書き方をそろえる
 
 写真を足したら、`npm run photos:clean` で撮影場所などの情報を消してからコミットします。
 
+## 記事とお気に入りを足す
+
+`src/content/blog/` か `src/content/favorites/` に、Markdown のファイルを1つ足します。ファイル名が URL になります。
+
+```md
+---
+title: 記事の題名
+date: 2027-01-01
+kind: 暮らし
+description: 一覧に出る書き出し。お気に入りなら、好きな理由。
+---
+
+ここに本文を書きます。
+```
+
+ほかに書ける項目は `src/content.config.ts` にあります。`sample: true` を付けたものは見本です。公開版には出ません。
+
+## 公開する
+
+`astro.config.mjs` の `PUBLISHED` を `true` にすると、検索結果に載るようになり、見本と「準備中」が消えます。公開版は `PUBLISHED=true npm run build` で先に確かめられます。
+
+## 部品
+
 部品は `src/sigureni/` にあります。`npm run dev` のあと、http://localhost:4321/sigureni で見本を見られます。

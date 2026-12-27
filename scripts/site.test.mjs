@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  globSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+
+const published = mkdtempSync(join(tmpdir(), 'homepage-'));
+after(() => rmSync(published, { recursive: true }));
+
+const pagesIn = (dir) =>
+  globSync('**/*.html', { cwd: dir }).map((file) => ({
+    file,
+    html: readFileSync(join(dir, file), 'utf8'),
+  }));
+
+function brokenLinks(dir) {
+  return pagesIn(dir).flatMap(({ file, html }) =>
+    [...html.matchAll(/ href="(\/[^"#?]*)/g)]
+      .map(([, href]) => href)
+      .filter((href) => {
+        const path = join(dir, decodeURI(href));
+        return !existsSync(
+          href.endsWith('/') ? join(path, 'index.html') : path,
+        );
+      })
+      .map((href) => `${file} → ${href}`),
+  );
+}
+
+test('公開前の版に、リンク切れがない', () => {
+  assert.deepEqual(brokenLinks('dist'), []);
+});
+
+test('公開すると、見本が消えて検索結果に載る', () => {
+  execFileSync('npx', ['astro', 'build', '--outDir', published], {
+    env: { ...process.env, PUBLISHED: 'true' },
+    stdio: 'pipe',
+  });
+  const samples = globSync('src/content/**/*.md')
+    .map((file) => readFileSync(file, 'utf8'))
+    .filter((text) => /^sample: true$/m.test(text))
+    .map((text) => /^title: (.+)$/m.exec(text)[1]);
+
+  const pages = pagesIn(published).filter(
+    ({ file }) => !file.startsWith('sigureni'),
+  );
+  assert.ok(pages.some(({ file }) => file === 'index.html'));
+  for (const { file, html } of pages) {
+    assert.ok(!html.includes('noindex'), `${file} が検索よけのまま`);
+    for (const word of [...samples, '見本', '準備中']) {
+      assert.ok(!html.includes(word), `${file} に「${word}」が残っている`);
+    }
+  }
+  assert.deepEqual(brokenLinks(published), []);
+});
