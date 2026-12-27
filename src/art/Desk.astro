@@ -1,0 +1,237 @@
+---
+import AfterRain from './AfterRain.astro';
+---
+
+{/* 机の上を真上から見た1枚の絵。desk-wide は広い画面、desk-narrow は縦長の窓に合わせた並べ方。<use> で使う */}
+<svg width="0" height="0" class="desk" aria-hidden="true">
+  <defs>
+    <g id="view">
+      <svg width="960" height="380">
+        <AfterRain />
+      </svg>
+    </g>
+    <g id="o-note">
+      <rect
+        x="-160"
+        y="-99"
+        width="304"
+        height="218"
+        rx="13"
+        fill="var(--art-shade)"
+      />
+      <rect
+        x="-152"
+        y="-109"
+        width="304"
+        height="218"
+        rx="13"
+        fill="var(--art-sky-deep)"
+      />
+      <path
+        d="M-137-101h129q8 0 8 8v186q0 8-8 8h-129q-7 0-7-7v-188q0-7 7-7z"
+        fill="var(--art-paper)"
+      />
+      <path
+        d="M137-101h-129q-8 0-8 8v186q0 8 8 8h129q7 0 7-7v-188q0-7-7-7z"
+        fill="var(--art-paper)"
+      />
+      <path
+        d="M-15-101h7q8 0 8 8v186q0 8-8 8h-7zM15-101h-7q-8 0-8 8v186q0 8 8 8h7z"
+        fill="var(--art-paper-fold)"
+      />
+      <path
+        d="M-124-72h54M-124-42h92M-124-18h80M-124 6h94M-124 30h70M-124 54h88M-124 78h42M34-72h84M34-48h62"
+        stroke="var(--art-writing)"
+        stroke-width="7"
+        stroke-linecap="round"
+      />
+      <g transform="translate(68 34) rotate(-38)">
+        <path
+          d="M-72 8h118q8 0 8 7t-8 7h-118l-20-7z"
+          fill="var(--art-shade)"
+          transform="rotate(38) translate(-5 -2) rotate(-38)"
+        />
+        <path d="M-66-7l-22 7 22 7z" fill="var(--art-mist)" />
+        <circle cx="-86" cy="0" r="2.5" fill="var(--art-sky-deep)" />
+        <rect
+          x="-68"
+          y="-8"
+          width="128"
+          height="16"
+          rx="8"
+          fill="var(--art-pen)"
+        />
+        <rect x="-68" y="-8" width="16" height="16" fill="var(--art-pen)" />
+        <rect x="4" y="-8" width="6" height="16" fill="var(--art-sun)" />
+        <rect
+          x="14"
+          y="-12"
+          width="40"
+          height="6"
+          rx="3"
+          fill="var(--art-mist)"
+        />
+      </g>
+    </g>
+    <g id="o-latte">
+      <circle cx="-9" cy="11" r="106" fill="var(--art-shade)" />
+      <circle r="106" fill="var(--art-dish)" />
+      <circle r="84" fill="var(--art-dish-inner)" />
+      <circle cx="-7" cy="8" r="75" fill="var(--art-shade)" />
+      <g transform="rotate(34)">
+        <rect
+          x="60"
+          y="-1"
+          width="50"
+          height="20"
+          rx="9"
+          fill="var(--art-shade)"
+          transform="rotate(-34) translate(-7 8) rotate(34)"
+        />
+        <rect
+          x="60"
+          y="-10"
+          width="50"
+          height="20"
+          rx="9"
+          fill="var(--art-paper)"
+        />
+      </g>
+      <circle r="74" fill="var(--art-paper)" />
+      <circle r="63" fill="var(--art-paper-fold)" />
+      <circle r="60" fill="var(--art-coffee)" />
+      <g transform="rotate(24)">
+        <path
+          d="M0 48C-44 24-42-20 0-48 42-20 44 24 0 48z"
+          fill="var(--art-foam)"
+        />
+        <path
+          d="M0 46V-28M-27 6Q-14 20 0 24 14 20 27 6M-24-13Q-12 0 0 4 12 0 24-13M-14-29Q-8-19 0-16 8-19 14-29"
+          fill="none"
+          stroke="var(--art-coffee)"
+          stroke-width="5.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </g>
+    </g>
+    <g id="o-a">
+      <rect
+        x="-106"
+        y="-63"
+        width="200"
+        height="146"
+        rx="5"
+        fill="var(--art-shade)"
+      />
+      <rect
+        x="-100"
+        y="-73"
+        width="200"
+        height="146"
+        rx="5"
+        fill="var(--art-paper)"
+      />
+      <svg
+        x="-90"
+        y="-63"
+        width="180"
+        height="126"
+        viewBox="566 80 354 248"
+        preserveAspectRatio="xMidYMid slice"
+        style="--umbrella: none"
+      >
+        <use href="#view" />
+      </svg>
+    </g>
+    <g id="o-b">
+      <rect
+        x="-62"
+        y="-61"
+        width="114"
+        height="142"
+        rx="5"
+        fill="var(--art-shade)"
+      />
+      <rect
+        x="-57"
+        y="-71"
+        width="114"
+        height="142"
+        rx="5"
+        fill="var(--art-paper)"
+      />
+      <svg
+        x="-48"
+        y="-62"
+        width="96"
+        height="112"
+        viewBox="396 194 138 161"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <use href="#view" />
+      </svg>
+    </g>
+  </defs>
+  <symbol
+    id="desk-wide"
+    viewBox="0 0 960 380"
+    preserveAspectRatio="xMidYMid slice"
+  >
+    <rect width="960" height="380" fill="var(--art-desk)" />
+    <path
+      d="M0 96H960M0 222H960M0 348H960"
+      stroke="var(--art-desk-line)"
+      stroke-width="3"
+    />
+    <path
+      class="light"
+      d="M330 0H470L330 380H190zM496 0H636L496 380H356zM880 0H1020L880 380H740z"
+      fill="var(--art-desk-light)"
+    />
+    <use href="#o-note" transform="translate(180 196) rotate(-7)" />
+    <use href="#o-latte" transform="translate(482 222)" />
+    <use href="#o-a" transform="translate(846 114) rotate(5) scale(1.26)" />
+    <use href="#o-b" transform="translate(714 262) rotate(-8) scale(1.42)" />
+  </symbol>
+  <symbol
+    id="desk-narrow"
+    viewBox="0 0 480 317"
+    preserveAspectRatio="xMidYMid slice"
+  >
+    <rect width="480" height="317" fill="var(--art-desk)" />
+    <path
+      d="M0 70H480M0 176H480M0 282H480"
+      stroke="var(--art-desk-line)"
+      stroke-width="2.5"
+    />
+    <path
+      class="light"
+      d="M130 0H222L105 317H13zM240 0H332L215 317H123zM440 0H532L415 317H323z"
+      fill="var(--art-desk-light)"
+    />
+    <use href="#o-note" transform="translate(48 168) rotate(-8) scale(.82)" />
+    <use href="#o-latte" transform="translate(240 186) scale(.64)" />
+    <use href="#o-a" transform="translate(412 88) rotate(6) scale(.78)" />
+    <use href="#o-b" transform="translate(380 208) rotate(-8) scale(1.02)" />
+  </symbol>
+</svg>
+
+<style>
+  .desk {
+    position: absolute;
+  }
+  .light {
+    animation: light 1600ms var(--ease-calm) both;
+  }
+  @keyframes light {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .light {
+      animation: none;
+    }
+  }
+</style>

@@ -1,0 +1,44 @@
+---
+import AfterRain from './AfterRain.astro';
+import Puddle from './Puddle.astro';
+import { shapes, type ArtName } from './shapes';
+
+interface Props {
+  name: ArtName;
+}
+
+const { name } = Astro.props;
+---
+
+{name === 'after-rain' ? (
+  <AfterRain />
+) : name === 'puddle' ? (
+  <Puddle />
+) : (
+  <svg class="alone" viewBox="0 0 200 150" aria-hidden="true">
+    <circle class="sig-day" cx="160" cy="30" r="14" fill="var(--art-sun)" />
+    <circle class="sig-night" cx="160" cy="30" r="14" fill="var(--art-moon)" />
+    <g transform="translate(46 28) scale(1.08)" set:html={shapes[name].shape} />
+    <rect x="14" y="136" width="172" height="6" rx="3" fill="var(--art-mist)" />
+  </svg>
+)}
+
+<style>
+  .alone {
+    display: block;
+    width: auto;
+    max-width: 86%;
+    height: 200px;
+    margin: 40px auto 0;
+    filter: brightness(var(--art-light));
+  }
+  :global(.sig-lead) .alone {
+    height: 260px;
+  }
+  @media (min-width: 720px) {
+    :global(.sig-lead) .alone {
+      height: 300px;
+      margin-top: 60px;
+    }
+  }
+</style>
