@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Tag } from './Tag.tsx';
 
 export function FeatureList({ children }: { children?: ReactNode }) {
   return <div className="sig-features">{children}</div>;
@@ -18,7 +19,9 @@ export function Feature({ href, title, kind, scene, children }: FeatureProps) {
   return (
     <a className="sig-feature" href={href}>
       <div className="sig-hero">{scene}</div>
-      <p className="caption sig-muted">{kind}</p>
+      <p>
+        <Tag>{kind}</Tag>
+      </p>
       <p className="heading">{title}</p>
       <p className="reading sig-soft">{children}</p>
     </a>
