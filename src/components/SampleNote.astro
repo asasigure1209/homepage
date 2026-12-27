@@ -1,0 +1,17 @@
+---
+interface Props {
+  entries: { data: { sample: boolean } }[];
+}
+
+const { entries } = Astro.props;
+---
+
+{entries.some(({ data }) => data.sample) && (
+  <p class="caption sig-muted">見本が入っています。公開すると消えます。</p>
+)}
+
+<style>
+  p {
+    margin: calc(var(--space-16) * -1) 0 var(--space-24);
+  }
+</style>

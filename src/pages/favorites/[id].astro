@@ -1,0 +1,50 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import Scene from '../../art/Scene.astro';
+import Site from '../../layouts/Site.astro';
+import { Button, Lead } from '../../sigureni';
+import { fullDate, getEntries } from '../../site';
+
+export const getStaticPaths = (async () =>
+  (await getEntries('favorites')).map((favorite) => ({
+    params: { id: favorite.id },
+    props: { favorite },
+  }))) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { title, date, kind, description, art, sample } =
+  Astro.props.favorite.data;
+---
+
+<Site title={`${title} | asasigure`} description={description}>
+  <div class="top">
+    <Lead
+      kind={kind}
+      title={title}
+      note={`${fullDate(date)}に記録${sample ? '・見本' : ''}`}
+    >
+      <Scene slot="scene" name={art} />
+      <span slot="description" class="lines">
+        {description}
+      </span>
+    </Lead>
+  </div>
+  <div class="section">
+    <Button href="/favorites/">お気に入りの一覧に戻る</Button>
+  </div>
+</Site>
+
+<style>
+  .top {
+    margin-top: var(--space-16);
+  }
+  .lines {
+    white-space: pre-line;
+  }
+  @media (min-width: 720px) {
+    .top {
+      margin-top: var(--space-40);
+    }
+  }
+</style>

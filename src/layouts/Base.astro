@@ -1,24 +1,30 @@
 ---
+import { PUBLISHED } from 'astro:env/server';
 import '../sigureni/tokens.css';
 import '../sigureni/components.css';
 import themeScript from '../sigureni/theme.js?raw';
 
 interface Props {
   title: string;
+  description: string;
 }
 
-const { title } = Astro.props;
-// 公開日に true にする。それまでは検索結果に載せない
-const published = false;
+const { title, description } = Astro.props;
 ---
 
 <!doctype html>
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
+    {/* 外の CSS に書くと、届く前に「使わない」と判定されることがある */}
+    <style is:inline>
+      @view-transition {
+        navigation: auto;
+      }
+    </style>
     <script is:inline data-key="asasigure:theme" set:html={themeScript} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {!published && <meta name="robots" content="noindex" />}
+    {!PUBLISHED && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,6 +33,7 @@ const published = false;
       href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap"
     />
     <title>{title}</title>
+    <meta name="description" content={description} />
   </head>
   <body>
     <slot />

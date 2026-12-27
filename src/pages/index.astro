@@ -1,16 +1,209 @@
 ---
-import Base from '../layouts/Base.astro';
+import Cover from '../art/Cover.astro';
+import Desk from '../art/Desk.astro';
+import Scene from '../art/Scene.astro';
+import SampleNote from '../components/SampleNote.astro';
+import Site from '../layouts/Site.astro';
+import { Button, Lead, List, ListItem, Tag } from '../sigureni';
+import { getEntries, getSections, shortDate } from '../site';
+
+const sections = await getSections();
+const updates = [
+  ...(await getEntries('blog')).map((e) => ({ ...e, from: 'ブログ' })),
+  ...(await getEntries('favorites')).map((e) => ({ ...e, from: 'お気に入り' })),
+]
+  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
+  .slice(0, 4);
+const [latest, ...rest] = updates;
+const label = ({ from, data }: (typeof updates)[number]) =>
+  `${from}・${shortDate(data.date)}`;
 ---
 
-<Base title="asasigure">
-  <main>
-    <h1 class="page-title">asasigure</h1>
-    <p class="body">準備中です。</p>
-  </main>
-</Base>
+<Site
+  title="asasigure"
+  description="書いたこと、好きなもの、撮ったものを置いている、asasigureの入り口です。"
+>
+  <header class="hello sig-enter">
+    <img
+      src="/icon.png"
+      width="72"
+      height="72"
+      alt="asasigureのアイコン。丸眼鏡をかけた顔"
+    />
+    <div>
+      <h1 class="page-title">asasigure</h1>
+      <p class="body sig-soft">
+        本職はWebエンジニア。幸せに暮らし続けるのが目標。
+      </p>
+    </div>
+  </header>
+
+  {sections.length > 0 && <Desk />}
+  <ul
+    class="panes"
+    role="list"
+    aria-label="サイトの入り口"
+    style={`--count: ${Math.max(2, sections.length)}`}
+  >
+    {sections.map(({ label, note, href, desk, open }) => (
+      <li>
+        <a class="pane" href={open ? href : undefined}>
+          <span class="glass" style={`--desk: ${desk}`}>
+            <svg class="wide" aria-hidden="true">
+              <use href="#desk-wide" />
+            </svg>
+            <svg class="narrow" aria-hidden="true">
+              <use href="#desk-narrow" />
+            </svg>
+          </span>
+          <div class="text">
+            <h2 class="heading">{label}</h2>
+            {open ? (
+              <p class="go caption sig-soft">
+                {note}
+                <svg class="sig-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14M13 18l6-6M13 6l6 6" />
+                </svg>
+              </p>
+            ) : (
+              <Tag>準備中</Tag>
+            )}
+          </div>
+        </a>
+      </li>
+    ))}
+  </ul>
+
+  {latest && (
+    <section class="section">
+      <h2 class="heading">最近の更新</h2>
+      <SampleNote entries={updates} />
+      <Lead
+        heading="h3"
+        eyebrow={label(latest)}
+        title={latest.data.title}
+        description={latest.data.description}
+      >
+        <Scene slot="scene" name={latest.data.art} />
+        <Button slot="action" variant="primary" href={latest.href}>
+          続きを読む
+        </Button>
+      </Lead>
+      {rest.length > 0 && (
+        <div class="rest">
+          <List wide>
+            {rest.map((entry) => (
+              <ListItem
+                href={entry.href}
+                title={entry.data.title}
+                note={label(entry)}
+              >
+                <Cover name={entry.data.art} />
+              </ListItem>
+            ))}
+          </List>
+        </div>
+      )}
+    </section>
+  )}
+</Site>
 
 <style>
-  main {
-    padding: var(--space-24);
+  .hello {
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
+    padding: var(--space-24) 0 var(--space-32);
+  }
+  .hello img {
+    display: block;
+    flex: none;
+    border-radius: 50%;
+  }
+  .hello > div {
+    min-width: 0;
+  }
+
+  /* 1列だと絵が大きくなりすぎるので、窓がひとつでも2列にする */
+  .panes {
+    --gap: var(--space-8);
+    display: grid;
+    grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pane {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--radius-l);
+  }
+  .glass {
+    position: relative;
+    display: block;
+    height: 216px;
+    overflow: hidden;
+    border-radius: var(--radius-l);
+    background: var(--surface-tint);
+  }
+  /* 1枚の机の絵を、窓ごとにずらして見せる */
+  .glass svg {
+    position: absolute;
+    top: 0;
+    left: calc((100% + var(--gap)) * var(--desk) * -1);
+    width: calc(300% + var(--gap) * 2);
+    height: 100%;
+  }
+  .glass .wide {
+    display: none;
+  }
+  .text {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+    padding: var(--space-16) var(--space-4) 0 0;
+  }
+  .pane[href]:hover .heading {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+    text-decoration-thickness: 1px;
+  }
+  .go {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .go .sig-icon {
+    width: 16px;
+    height: 16px;
+  }
+  .rest {
+    padding-top: var(--space-40);
+  }
+  @media (min-width: 720px) {
+    .hello {
+      gap: var(--space-24);
+      padding: var(--space-40) 0;
+    }
+    .panes {
+      --gap: var(--space-16);
+    }
+    .glass {
+      height: 380px;
+    }
+    .glass .wide {
+      display: block;
+    }
+    .glass .narrow {
+      display: none;
+    }
+    .text {
+      padding-top: var(--space-24);
+    }
+    .rest {
+      padding-top: var(--space-64);
+    }
   }
 </style>

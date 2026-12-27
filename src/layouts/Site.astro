@@ -1,0 +1,73 @@
+---
+import { Menu, Nav, ThemeSwitch } from '../sigureni';
+import { getSections } from '../site';
+import Base from './Base.astro';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const path = Astro.url.pathname;
+const items = (await getSections())
+  .filter(({ open }) => open)
+  .map(({ label, href, d }) => ({
+    label,
+    href,
+    d,
+    current: path.startsWith(href),
+  }));
+---
+
+<Base {...Astro.props}>
+  <div class="page">
+    <Nav name="asasigure" href="/">
+      <img slot="logo" src="/icon.png" width="32" height="32" alt="" />
+      <Menu label="メニュー" id="site-menu" items={items}>
+        <ThemeSwitch />
+      </Menu>
+    </Nav>
+    <main>
+      <slot />
+    </main>
+    <footer class="caption sig-muted">© 2026 asasigure</footer>
+  </div>
+</Base>
+
+<style is:global>
+  :where(p, h1, h2, h3, figure) {
+    margin: 0;
+  }
+  .section {
+    padding-top: var(--space-64);
+  }
+  .section > .heading {
+    margin-bottom: var(--space-24);
+  }
+
+  /* ページを移るとき、ゆっくり入れ替わる。使う宣言は Base の <head> にある */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--duration-calm);
+    animation-timing-function: var(--ease-calm);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
+  }
+</style>
+
+<style>
+  .page {
+    max-width: calc(var(--page-max) + var(--space-24) * 2);
+    margin: 0 auto;
+    padding: 0 var(--space-24) var(--space-64);
+  }
+  footer {
+    padding-top: var(--space-64);
+    line-height: 1.8;
+  }
+</style>
