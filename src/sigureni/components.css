@@ -292,3 +292,183 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.sig-menu-button {
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.sig-menu-button .sig-icon {
+  width: 24px;
+  height: 24px;
+}
+.sig-menu-button:has(+ :popover-open) .sig-menu-button__open,
+.sig-menu-button:not(:has(+ :popover-open)) .sig-menu-button__close {
+  display: none;
+}
+.sig-menu {
+  position: fixed;
+  inset: auto;
+  top: calc(anchor(bottom) + var(--space-4));
+  right: calc(anchor(right) + 12px);
+  position-try-fallbacks: flip-inline;
+  width: 264px;
+  margin: 0;
+  padding: var(--space-8);
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-overlay);
+  animation: sig-enter var(--duration-base) var(--ease-calm);
+}
+.sig-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sig-menu .sig-theme {
+  margin-top: var(--space-8);
+}
+.sig-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-s);
+  color: inherit;
+  text-decoration: none;
+}
+.sig-menu__item:hover,
+.sig-menu__item[aria-current='page'] {
+  background: var(--surface-tint);
+}
+/* ボタンの位置を読めないブラウザでは、ページ上部の Nav の右下に出す */
+@supports not (top: anchor(bottom)) {
+  .sig-menu {
+    position: absolute;
+    top: 64px;
+    right: max(var(--space-24), calc((100vw - var(--page-max)) / 2));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sig-menu {
+    animation: none;
+  }
+}
+
+.sig-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sig-theme:hover {
+  background: var(--surface-tint);
+}
+.sig-theme__sky {
+  flex: none;
+  width: 64px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--surface-tint);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: background-color var(--duration-base) var(--ease-calm);
+}
+.sig-theme__orb {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 4px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  transition:
+    transform var(--duration-base) var(--ease-calm),
+    background-color var(--duration-base) var(--ease-calm);
+}
+.sig-theme__orb svg {
+  grid-area: 1 / 1;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity var(--duration-base) var(--ease-calm);
+}
+.sig-theme[aria-checked='true'] .sig-theme__sky {
+  background: var(--page);
+}
+.sig-theme[aria-checked='true'] .sig-theme__orb {
+  transform: translateX(28px);
+}
+.sig-theme[aria-checked='true'] .sig-theme__sun,
+.sig-theme[aria-checked='false'] .sig-theme__moon {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sig-theme__sky,
+  .sig-theme__orb,
+  .sig-theme__orb svg {
+    transition: none;
+  }
+}
+
+.sig-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.sig-filter button {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-16);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--surface-tint);
+  color: var(--ink-soft);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color var(--duration-quick) var(--ease-calm);
+}
+.sig-filter button:hover {
+  background: var(--line);
+}
+.sig-filter button[aria-pressed='true'] {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--selected);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sig-filter button {
+    transition: none;
+  }
+}
+
+/* スクリプトが動かなければ、押しても何も起きないので出さない */
+@media (scripting: none) {
+  .sig-theme,
+  .sig-filter {
+    display: none;
+  }
+}

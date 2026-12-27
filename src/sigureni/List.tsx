@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Tag } from './Tag';
+import { Tag } from './Tag.tsx';
 
 export interface ListProps {
   /** 広い画面で3列にする */
