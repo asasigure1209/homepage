@@ -1,4 +1,8 @@
 ---
+import '../sigureni/tokens.css';
+import '../sigureni/components.css';
+import themeScript from '../sigureni/theme.js?raw';
+
 interface Props {
   title: string;
 }
@@ -12,10 +16,16 @@ const published = false;
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
+    <script is:inline data-key="asasigure:theme" set:html={themeScript} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
     {!published && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap"
+    />
     <title>{title}</title>
   </head>
   <body>

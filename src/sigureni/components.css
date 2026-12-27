@@ -1,0 +1,60 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-maru);
+  -webkit-font-smoothing: antialiased;
+  word-break: auto-phrase;
+}
+[hidden] {
+  display: none !important;
+}
+:where(a, button, [tabindex]):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.sig-muted {
+  color: var(--ink-muted);
+}
+.sig-soft {
+  color: var(--ink-soft);
+}
+.sig-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 絵の中で、明るい版と暗い版にだけ出すもの */
+.sig-day {
+  display: var(--day);
+}
+.sig-night {
+  display: var(--night);
+}
+
+.sig-enter {
+  animation: sig-enter var(--duration-calm) var(--ease-calm);
+}
+@keyframes sig-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sig-enter {
+    animation: none;
+  }
+}

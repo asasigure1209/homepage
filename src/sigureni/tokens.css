@@ -1,0 +1,156 @@
+/* 明るい版と暗い版の値。暗い版は、theme.js が html に付ける data-theme で切り替わる */
+:root {
+  --page: #fcfdfe;
+  --surface-tint: #e2ecf4;
+  --surface: #ffffff;
+  --ink: #1d2c3b;
+  --ink-soft: #41566a;
+  --ink-muted: #526679;
+  --line: #d2dde8;
+  --line-strong: #70869b;
+  --accent: #2a5a8a;
+  --accent-hover: #214a73;
+  --accent-press: #1a3b5c;
+  --selected: #2a5a8a;
+  --on-accent: #ffffff;
+  --danger: #a63a2b;
+  --danger-tint: #fbebe7;
+  --scrim: rgba(29, 44, 59, 0.4);
+  --art-sky: #8fbfd8;
+  --art-sky-deep: #56809f;
+  --art-dawn: #fbe8db;
+  --art-sun: #ffd27a;
+  --art-moon: #f1ead6;
+  --art-cloud: #ffffff;
+  --art-far: #c3d6e4;
+  --art-near: #a9c3d6;
+  --art-water: #7fa3bd;
+  --art-mist: #9db4ca;
+  --art-coral: #f3a58c;
+  --art-coral-deep: #c9785f;
+  --art-desk: #cbdce9;
+  --art-desk-line: #b9cedd;
+  --art-desk-light: #fbe8db;
+  --art-paper: #ffffff;
+  --art-paper-fold: #e2ecf4;
+  --art-writing: #b4c7d8;
+  --art-pen: #2a5a8a;
+  --art-dish: #8fbfd8;
+  --art-dish-inner: #a9cfe3;
+  --art-coffee: #c08a68;
+  --art-foam: #fff3e6;
+  --art-shade: rgba(46, 84, 118, 0.2);
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-64: 64px;
+  --radius-s: 6px;
+  --radius-m: 9px;
+  --radius-l: 12px;
+  --shadow-overlay:
+    0 1px 3px rgba(38, 66, 94, 0.12), 0 3px 10px rgba(38, 66, 94, 0.06);
+  --duration-quick: 200ms;
+  --duration-base: 400ms;
+  --duration-calm: 800ms;
+  --ease-calm: cubic-bezier(0.2, 0.6, 0.3, 1);
+  --page-max: 960px;
+  --text-max: 480px;
+  --tap-min: 48px;
+  --font-maru:
+    'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', sans-serif;
+  --art-light: 1;
+  --day: inline;
+  --night: none;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --page: #121c27;
+  --surface-tint: #1d2b3a;
+  --surface: #243445;
+  --ink: #e6edf4;
+  --ink-soft: #bccad7;
+  --ink-muted: #9aadbf;
+  --line: #2f4153;
+  --line-strong: #7d93a8;
+  --accent: #416f9c;
+  --accent-hover: #365f88;
+  --accent-press: #2a5a8a;
+  --selected: #6f9fca;
+  --danger: #f2a695;
+  --danger-tint: #3b2726;
+  --scrim: rgba(4, 9, 15, 0.6);
+  --art-dawn: #4d4a59;
+  --art-cloud: #3b5065;
+  --art-far: #24374a;
+  --art-near: #2c4359;
+  --art-water: #1a2c3e;
+  --art-desk: #22364a;
+  --art-desk-line: #2a4057;
+  --art-desk-light: #2f465c;
+  --art-paper: #b9c6d3;
+  --art-paper-fold: #a3b3c3;
+  --art-writing: #7f95aa;
+  --art-pen: #416f9c;
+  --art-dish: #6796b1;
+  --art-dish-inner: #5c8aa5;
+  --art-coffee: #96694f;
+  --art-foam: #dfcdbd;
+  --art-shade: rgba(6, 12, 19, 0.38);
+  --shadow-overlay: 0 1px 3px rgba(0, 0, 0, 0.3), 0 3px 10px rgba(0, 0, 0, 0.2);
+  --art-light: 0.88;
+  --day: none;
+  --night: inline;
+  color-scheme: dark;
+}
+.page-title {
+  font-family: var(--font-maru);
+  font-size: 24px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.title {
+  font-family: var(--font-maru);
+  font-size: 19px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+.heading {
+  font-family: var(--font-maru);
+  font-size: 16px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+.body {
+  font-family: var(--font-maru);
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.reading {
+  font-family: var(--font-maru);
+  font-size: 15px;
+  line-height: 1.9;
+  font-weight: 400;
+}
+.input {
+  font-family: var(--font-maru);
+  font-size: 16px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.caption {
+  font-family: var(--font-maru);
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.label {
+  font-family: var(--font-maru);
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 700;
+}

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { globSync } from 'node:fs';
 
 // ビルドしてできた全ページを調べる。ページを足しても、ここに書き足さなくてよい
