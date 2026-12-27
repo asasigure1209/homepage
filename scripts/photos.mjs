@@ -1,5 +1,6 @@
 // 写真に、撮影場所などの情報（EXIF・XMP・IPTC）が残っていないかを調べる。
 // --clean を付けると、向きを直してから情報を消して上書きする。
+import { existsSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,7 @@ const PHOTO = new Set([
 const UNREADABLE = new Set(['.heic', '.heif', '.mov', '.mp4', '.m4v']);
 
 async function files(dir) {
+  if (!existsSync(dir)) return []; // 空のフォルダは Git に残らない
   const entries = await readdir(dir, { recursive: true, withFileTypes: true });
   return entries
     .filter((e) => e.isFile())
