@@ -242,6 +242,12 @@ body {
 .sig-row__text * + p {
   margin-top: var(--space-4);
 }
+.sig-row__text .sig-tag + p {
+  margin-top: 2px;
+}
+.sig-row__text .sig-tag ~ .sig-row__note {
+  margin-top: 6px;
+}
 .sig-row__text .sig-row__note {
   overflow: hidden;
   text-overflow: ellipsis;
