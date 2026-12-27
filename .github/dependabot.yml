@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      { interval: weekly, day: saturday, time: '06:00', timezone: Asia/Tokyo }
+    # 乗っ取られた版を避けるため、出てから 7 日待つ（セキュリティ更新は待たない）
+    cooldown: { default-days: 7 }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+    ignore:
+      # typescript-eslint と @astrojs/check が 7 に対応したら外す
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # .nvmrc の Node に合わせる
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      { interval: weekly, day: saturday, time: '06:00', timezone: Asia/Tokyo }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { update-types: [minor, patch] }

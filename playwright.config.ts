@@ -1,0 +1,27 @@
+import { defineConfig } from '@playwright/test';
+
+const PORT = 4321;
+const phone = { width: 360, height: 740 };
+const desktop = { width: 1280, height: 800 };
+
+export default defineConfig({
+  testDir: 'tests',
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: 'retain-on-failure',
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH },
+  },
+  webServer: {
+    command: `npx astro preview --ignore-lock --port ${PORT}`,
+    port: PORT,
+    reuseExistingServer: !process.env.CI,
+  },
+  projects: [
+    { name: 'phone-light', use: { viewport: phone, colorScheme: 'light' } },
+    { name: 'phone-dark', use: { viewport: phone, colorScheme: 'dark' } },
+    { name: 'desktop-light', use: { viewport: desktop, colorScheme: 'light' } },
+    { name: 'desktop-dark', use: { viewport: desktop, colorScheme: 'dark' } },
+  ],
+});
