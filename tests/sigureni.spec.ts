@@ -54,6 +54,7 @@ test.describe('メニュー', () => {
   test('押すと画面の中に開き、Escape で閉じてボタンに戻る', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/sigureni/');
     const button = page.getByRole('button', { name: 'メニュー', exact: true });
     const link = page

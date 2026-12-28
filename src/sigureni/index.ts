@@ -7,4 +7,4 @@ export { List, ListItem, type ListItemProps, type ListProps } from './List.tsx';
 export { Menu, type MenuProps } from './Menu.tsx';
 export { Nav, type NavProps } from './Nav.tsx';
 export { Tag } from './Tag.tsx';
-export { ThemeSwitch } from './ThemeSwitch.tsx';
+export { ThemeSwitch, type ThemeSwitchProps } from './ThemeSwitch.tsx';

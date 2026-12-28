@@ -17,12 +17,40 @@ test('入り口からブログの記事を開き、一覧に戻れる', async ({
   await expect(page).toHaveURL('/blog/');
 });
 
-test('メニューに、今いるページが示される', async ({ page }) => {
+test('狭い画面では、三本線のメニューに今いるページが示される', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 719, height: 800 });
   await page.goto('/favorites/');
+  await expect(page.getByRole('banner').getByRole('switch')).toBeHidden();
   await page.getByRole('button', { name: 'メニュー', exact: true }).click();
   await expect(page.locator('#site-menu [aria-current="page"]')).toHaveText(
     'お気に入り',
   );
+});
+
+test('広い画面では、行き先と明るさの切り替えが三本線なしで並ぶ', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 744, height: 1133 });
+  await page.goto('/favorites/');
+  await expect(
+    page.getByRole('button', { name: 'メニュー', exact: true }),
+  ).toBeHidden();
+
+  const links = page.getByRole('navigation', { name: 'サイトの行き先' });
+  await expect(links.locator('[aria-current="page"]')).toHaveText('お気に入り');
+
+  const theme = page
+    .getByRole('banner')
+    .getByRole('switch', { name: 'ダークモード' });
+  await expect(theme).not.toContainText('ダークモード');
+  const dark = (await theme.getAttribute('aria-checked')) === 'true';
+  await theme.click();
+  await expect(theme).toBeChecked({ checked: !dark });
+
+  await links.getByRole('link', { name: 'ブログ' }).click();
+  await expect(page).toHaveURL('/blog/');
 });
 
 test.describe('動きを減らす設定でないとき', () => {

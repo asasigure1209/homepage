@@ -19,9 +19,10 @@ const items = (await getSections()).map(({ label, href, d }) => ({
 
 <Base {...Astro.props}>
   <div class="page">
-    <Nav name="asasigure" href="/">
+    <Nav name="asasigure" href="/" links={items} linksLabel="サイトの行き先">
       <img slot="logo" src="/icon.png" width="32" height="32" alt="" />
-      <Menu label="メニュー" id="site-menu" items={items}>
+      <ThemeSwitch iconOnly />
+      <Menu slot="menu" label="メニュー" id="site-menu" items={items}>
         <ThemeSwitch />
       </Menu>
     </Nav>

@@ -59,6 +59,7 @@
   --ease-calm: cubic-bezier(0.2, 0.6, 0.3, 1);
   --page-max: 960px;
   --text-max: 480px;
+  --article-max: 720px;
   --tap-min: 48px;
   --font-maru:
     'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', sans-serif;

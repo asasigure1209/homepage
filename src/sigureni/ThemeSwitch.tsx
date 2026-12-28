@@ -1,13 +1,19 @@
+export interface ThemeSwitchProps {
+  /** 文字を出さず、つまみだけにする。読み上げ名は残る */
+  iconOnly?: boolean;
+}
+
 /** 動きは theme.js が付ける。aria-checked も、読み込んだときに theme.js が合わせる */
-export function ThemeSwitch() {
+export function ThemeSwitch({ iconOnly = false }: ThemeSwitchProps) {
   return (
     <button
       type="button"
-      className="sig-theme body"
+      className={`sig-theme body${iconOnly ? ' sig-theme--icon' : ''}`}
       role="switch"
       aria-checked="false"
+      aria-label={iconOnly ? 'ダークモード' : undefined}
     >
-      ダークモード
+      {!iconOnly && 'ダークモード'}
       <span className="sig-theme__sky" aria-hidden="true">
         <span className="sig-theme__orb">
           <svg className="sig-theme__sun" viewBox="0 0 24 24">

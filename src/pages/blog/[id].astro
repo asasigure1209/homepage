@@ -58,7 +58,7 @@ const { Content } = await render(post);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-24);
-    max-width: var(--text-max);
+    max-width: var(--article-max);
     margin: var(--space-32) auto 0;
     overflow-wrap: anywhere;
   }
@@ -166,9 +166,6 @@ const { Content } = await render(post);
   @media (min-width: 720px) {
     article {
       margin-top: var(--space-64);
-    }
-    article > :global(figure) {
-      margin-inline: -96px;
     }
   }
 </style>
