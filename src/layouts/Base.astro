@@ -16,12 +16,6 @@ const { title, description } = Astro.props;
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    {/* 外の CSS に書くと、届く前に「使わない」と判定されることがある */}
-    <style is:inline>
-      @view-transition {
-        navigation: auto;
-      }
-    </style>
     <script is:inline data-key="asasigure:theme" set:html={themeScript} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {!PUBLISHED && <meta name="robots" content="noindex" />}

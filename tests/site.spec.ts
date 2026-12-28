@@ -56,18 +56,24 @@ test('広い画面では、行き先と明るさの切り替えが三本線な�
 test.describe('動きを減らす設定でないとき', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-  test('ページを移ると、ゆっくり入れ替わる', async ({ page }) => {
-    await page.addInitScript(() =>
+  test('ページを移ると、動きを挟まずにすぐ表示される', async ({ page }) => {
+    await page.addInitScript(() => {
+      const moved = () => (document.documentElement.dataset.moved = 'yes');
       addEventListener('pagereveal', (event) => {
-        document.documentElement.dataset.smooth = String(
-          event.viewTransition !== null,
-        );
-      }),
-    );
+        if (event.viewTransition) moved();
+      });
+      document.addEventListener('animationstart', moved);
+      document.addEventListener('transitionrun', moved);
+    });
     await page.goto('/favorites/');
-    await page.getByRole('link', { name: 'asasigure' }).click();
-    await expect(page).toHaveURL('/');
-    await expect(page.locator('html')).toHaveAttribute('data-smooth', 'true');
+    for (const path of ['/', '/photo/']) {
+      await page.locator(`a[href="${path}"]:visible`).first().click();
+      await expect(page).toHaveURL(path);
+      await page.waitForLoadState('load');
+      // 動きがあれば、次の数コマのうちに始まる
+      await page.waitForTimeout(200);
+      await expect(page.locator('html')).not.toHaveAttribute('data-moved');
+    }
   });
 });
 

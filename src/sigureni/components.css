@@ -44,21 +44,12 @@ body {
   display: var(--night);
 }
 
-.sig-enter {
-  animation: sig-enter var(--duration-calm) var(--ease-calm);
-}
 @keyframes sig-enter {
   from {
     opacity: 0;
     transform: translateY(6px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .sig-enter {
-    animation: none;
-  }
-}
-
 .sig-button {
   display: inline-flex;
   align-items: center;
@@ -450,14 +441,15 @@ body {
   stroke-linejoin: round;
   transition: opacity var(--duration-base) var(--ease-calm);
 }
-.sig-theme[aria-checked='true'] .sig-theme__sky {
+/* aria-checked は表示のあとに変わる。読み込むたびにつまみが動かないよう、data-theme を見る */
+:root[data-theme='dark'] .sig-theme__sky {
   background: var(--page);
 }
-.sig-theme[aria-checked='true'] .sig-theme__orb {
+:root[data-theme='dark'] .sig-theme__orb {
   transform: translateX(28px);
 }
-.sig-theme[aria-checked='true'] .sig-theme__sun,
-.sig-theme[aria-checked='false'] .sig-theme__moon {
+:root[data-theme='dark'] .sig-theme__sun,
+:root:not([data-theme='dark']) .sig-theme__moon {
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {

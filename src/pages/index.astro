@@ -6,7 +6,7 @@ import Scene from '../art/Scene.astro';
 import SampleNote from '../components/SampleNote.astro';
 import Site from '../layouts/Site.astro';
 import { Button, Lead, List, ListItem } from '../sigureni';
-import { getSections, photoName, shortDate } from '../site';
+import { getSections, shortDate } from '../site';
 
 const sections = await getSections();
 const updates = sections
@@ -24,7 +24,7 @@ const label = ({ from, data }: (typeof updates)[number]) =>
   title="asasigure"
   description="書いたこと、好きなもの、撮ったものを置いている、asasigureの入り口です。"
 >
-  <header class="hello sig-enter">
+  <header class="hello">
     <img
       src="/icon.png"
       width="72"
@@ -46,13 +46,10 @@ const label = ({ from, data }: (typeof updates)[number]) =>
     aria-label="サイトの入り口"
     style={`--count: ${Math.max(2, sections.length)}`}
   >
-    {sections.map(({ name, label, note, href, desk, entries }) => (
+    {sections.map(({ label, note, href, desk }) => (
       <li>
         <a class="pane" href={href}>
-          <span
-            class="glass"
-            style={`--desk: ${desk};${name === 'photo' ? photoName(entries[0].id) : ''}`}
-          >
+          <span class="glass" style={`--desk: ${desk}`}>
             <svg class="wide" aria-hidden="true">
               <use href="#desk-wide" />
             </svg>

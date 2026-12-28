@@ -55,7 +55,6 @@
     0 1px 3px rgba(38, 66, 94, 0.12), 0 3px 10px rgba(38, 66, 94, 0.06);
   --duration-quick: 200ms;
   --duration-base: 400ms;
-  --duration-calm: 800ms;
   --ease-calm: cubic-bezier(0.2, 0.6, 0.3, 1);
   --page-max: 960px;
   --text-max: 480px;

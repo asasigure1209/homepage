@@ -31,7 +31,7 @@ export function Lead({
   action,
 }: LeadProps) {
   return (
-    <section className="sig-lead sig-enter">
+    <section className="sig-lead">
       <div className="sig-hero">{scene}</div>
       <div className="sig-lead__text">
         {kind ? (

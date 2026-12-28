@@ -3,7 +3,7 @@ import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import { Image } from 'astro:assets';
 import Site from '../../layouts/Site.astro';
 import { Button } from '../../sigureni';
-import { fullDate, getEntries, photoName } from '../../site';
+import { fullDate, getEntries } from '../../site';
 
 export const getStaticPaths = (async () => {
   const photos = await getEntries('photo');
@@ -33,7 +33,6 @@ const ratio = image.width / image.height;
       alt={alt}
       widths={[480, 960, 1440, 1920]}
       sizes="(min-width: 1008px) 960px, 100vw"
-      style={photoName(photo.id)}
       priority
     />
     <figcaption>

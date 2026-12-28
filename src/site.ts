@@ -51,9 +51,6 @@ export async function getSections() {
   return all.filter(({ entries }) => entries.length > 0);
 }
 
-/** 同じ写真だと示す名前。ページを移るときに、その写真が次の画面へ広がる */
-export const photoName = (id: string) => `view-transition-name: photo-${id}`;
-
 // Markdown の日付は世界標準時の0時として読まれるので、同じ時間帯で書き出す
 const day = (options: Intl.DateTimeFormatOptions) => {
   const format = new Intl.DateTimeFormat('ja-JP', {

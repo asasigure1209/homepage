@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import PageHead from '../../components/PageHead.astro';
 import SampleNote from '../../components/SampleNote.astro';
 import Site from '../../layouts/Site.astro';
-import { getEntries, photoName, shortDate } from '../../site';
+import { getEntries, shortDate } from '../../site';
 
 const description = '雨のあとに見つけた景色を並べています。';
 const photos = await getEntries('photo');
@@ -19,7 +19,6 @@ const [latest, ...rest] = photos;
         alt={latest.data.alt}
         widths={[480, 960, 1440, 1920]}
         sizes="(min-width: 1008px) 960px, 100vw"
-        style={photoName(latest.id)}
         priority
       />
       <p class="body">{latest.data.title}</p>
@@ -31,7 +30,7 @@ const [latest, ...rest] = photos;
       <h2 class="heading">これまでの写真</h2>
       <SampleNote entries={photos} />
       <div class="grid">
-        {rest.map(({ id, href, data }) => (
+        {rest.map(({ href, data }) => (
           <a
             href={href}
             aria-label={data.title}
@@ -42,7 +41,6 @@ const [latest, ...rest] = photos;
               alt=""
               widths={[320, 640, 960]}
               sizes="(min-width: 720px) 400px, 60vw"
-              style={photoName(id)}
             />
           </a>
         ))}

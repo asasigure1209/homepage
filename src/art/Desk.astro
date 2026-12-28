@@ -185,7 +185,6 @@ import AfterRain from './AfterRain.astro';
       stroke-width="3"
     />
     <path
-      class="light"
       d="M330 0H470L330 380H190zM496 0H636L496 380H356zM880 0H1020L880 380H740z"
       fill="var(--art-desk-light)"
     />
@@ -206,7 +205,6 @@ import AfterRain from './AfterRain.astro';
       stroke-width="2.5"
     />
     <path
-      class="light"
       d="M130 0H222L105 317H13zM240 0H332L215 317H123zM440 0H532L415 317H323z"
       fill="var(--art-desk-light)"
     />
@@ -220,18 +218,5 @@ import AfterRain from './AfterRain.astro';
 <style>
   .desk {
     position: absolute;
-  }
-  .light {
-    animation: light 1600ms var(--ease-calm) both;
-  }
-  @keyframes light {
-    from {
-      opacity: 0;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .light {
-      animation: none;
-    }
   }
 </style>
