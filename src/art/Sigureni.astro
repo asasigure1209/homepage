@@ -19,11 +19,8 @@ const frame = {
       <clipPath id="sigureni-picture">
         <rect width="480" height="288" rx="21" />
       </clipPath>
-      <text class="name" x="-486" y="178">
+      <text class="name" x="-486" y="172">
         sigureni
-      </text>
-      <text class="words" x="-480" y="242">
-        雨上がりの静けさに、光がひとすじ。
       </text>
     </>
   )}
@@ -70,16 +67,5 @@ const frame = {
   .name {
     font: 500 104px var(--font-maru);
     fill: var(--ink);
-  }
-  .words {
-    display: none;
-    font: 400 17px var(--font-maru);
-    fill: var(--ink-muted);
-  }
-  /* 狭い画面では、小さすぎて読めない */
-  @media (min-width: 720px) {
-    .words {
-      display: inline;
-    }
   }
 </style>
