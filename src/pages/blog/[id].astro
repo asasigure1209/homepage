@@ -1,6 +1,7 @@
 ---
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import { render } from 'astro:content';
+import Sigureni from '../../art/Sigureni.astro';
 import Site from '../../layouts/Site.astro';
 import { Button, Tag } from '../../sigureni';
 import { fullDate, getEntries } from '../../site';
@@ -16,12 +17,13 @@ export const getStaticPaths = (async () => {
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
 const { post, newer, older } = Astro.props;
-const { title, date, kind, description, sample } = post.data;
+const { title, date, kind, description, art, sample } = post.data;
 const { Content } = await render(post);
 ---
 
 <Site title={`${title} | asasigure`} description={description}>
   <article class="reading">
+    {art === 'sigureni' && <Sigureni view="banner" />}
     <header>
       <p class="meta caption sig-muted">
         {fullDate(date)}

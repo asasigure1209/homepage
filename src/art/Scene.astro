@@ -1,6 +1,7 @@
 ---
 import AfterRain from './AfterRain.astro';
 import Puddle from './Puddle.astro';
+import Sigureni from './Sigureni.astro';
 import { shapes, type ArtName } from './shapes';
 
 interface Props {
@@ -14,6 +15,8 @@ const { name } = Astro.props;
   <AfterRain />
 ) : name === 'puddle' ? (
   <Puddle />
+) : name === 'sigureni' ? (
+  <Sigureni view="scene" />
 ) : (
   <svg class="alone" viewBox="0 0 200 150" aria-hidden="true">
     <circle class="sig-day" cx="160" cy="30" r="14" fill="var(--art-sun)" />

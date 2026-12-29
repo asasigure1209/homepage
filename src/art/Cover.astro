@@ -1,5 +1,6 @@
 ---
 import Puddle from './Puddle.astro';
+import Sigureni from './Sigureni.astro';
 import { shapes, type ArtName } from './shapes';
 
 interface Props {
@@ -11,6 +12,8 @@ const { name } = Astro.props;
 
 {name === 'puddle' ? (
   <Puddle class="sig-row__cover" />
+) : name === 'sigureni' ? (
+  <Sigureni view="cover" />
 ) : (
   <svg class="sig-row__cover" viewBox="0 0 100 132" aria-hidden="true">
     {name === 'after-rain' ? (

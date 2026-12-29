@@ -35,7 +35,7 @@ export const shapes = {
 type ShapeName = keyof typeof shapes;
 const shapeNames = Object.keys(shapes) as ShapeName[];
 
-export const sceneNames = ['after-rain', 'puddle'] as const;
+export const sceneNames = ['after-rain', 'puddle', 'sigureni'] as const;
 
 /** 記事とお気に入りに付けられる絵。Scene が大きく、Cover が小さく描く */
 export const artNames = [...sceneNames, ...shapeNames] as const;
