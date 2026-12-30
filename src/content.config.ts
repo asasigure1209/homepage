@@ -25,7 +25,7 @@ export const collections = {
   favorites: defineCollection({
     loader: glob({ base: './src/content/favorites', pattern: '*.md' }),
     schema: entry.extend({
-      /** 「とくに好きなもの」に大きく出す。4つまで */
+      /** 「とくに好きなもの」にも出す。4つまで */
       best: z.boolean().default(false),
     }),
   }),

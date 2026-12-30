@@ -1,10 +1,9 @@
 ---
 import Cover from '../../art/Cover.astro';
-import Scene from '../../art/Scene.astro';
 import PageHead from '../../components/PageHead.astro';
 import SampleNote from '../../components/SampleNote.astro';
 import Site from '../../layouts/Site.astro';
-import { Feature, FeatureList, Filter, List, ListItem } from '../../sigureni';
+import { Filter, List, ListItem } from '../../sigureni';
 import { getEntries } from '../../site';
 
 const description = '好きなものを、好きな理由と一緒に置いています。';
@@ -18,14 +17,18 @@ const best = favorites.filter(({ data }) => data.best);
     <section class="best section">
       <h2 class="heading">とくに好きなもの</h2>
       <SampleNote entries={best} />
-      <FeatureList>
+      <List wide>
         {best.map(({ href, data }) => (
-          <Feature href={href} kind={data.kind} title={data.title}>
-            <Scene slot="scene" name={data.art} />
-            <span class="lines">{data.description}</span>
-          </Feature>
+          <ListItem
+            href={href}
+            kind={data.kind}
+            title={data.title}
+            note={data.description.split('\n')[0]}
+          >
+            <Cover name={data.art} />
+          </ListItem>
         ))}
-      </FeatureList>
+      </List>
     </section>
   )}
   <section class="section">
@@ -59,9 +62,6 @@ const best = favorites.filter(({ data }) => data.best);
 <style>
   .best {
     padding-top: var(--space-16);
-  }
-  .lines {
-    white-space: pre-line;
   }
   .filter {
     margin-bottom: var(--space-32);
