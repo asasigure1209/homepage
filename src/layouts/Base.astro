@@ -7,9 +7,14 @@ import themeScript from '../sigureni/theme.js?raw';
 interface Props {
   title: string;
   description: string;
+  /** リンクを共有したときに出る画像。横1200、縦630 */
+  image?: string;
+  /** 公開したあとも、検索結果に載せない */
+  hidden?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, image = '/og.png', hidden } = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site);
 ---
 
 <!doctype html>
@@ -18,8 +23,8 @@ const { title, description } = Astro.props;
     <meta charset="utf-8" />
     <script is:inline data-key="asasigure:theme" set:html={themeScript} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {!PUBLISHED && <meta name="robots" content="noindex" />}
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    {(hidden || !PUBLISHED) && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={url} />
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -28,6 +33,13 @@ const { title, description } = Astro.props;
     />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta property="og:site_name" content="asasigure" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL(image, Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <slot />

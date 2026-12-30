@@ -53,12 +53,25 @@ test('公開すると、見本が消えて検索結果に載る', () => {
   );
   assert.ok(pages.some(({ file }) => file === 'index.html'));
   for (const { file, html } of pages) {
-    assert.ok(!html.includes('noindex'), `${file} が検索よけのまま`);
+    assert.equal(
+      html.includes('noindex'),
+      file === '404.html',
+      `${file} の検索よけ`,
+    );
     for (const word of [...samples, '見本']) {
       assert.ok(!html.includes(word), `${file} に「${word}」が残っている`);
     }
   }
   assert.deepEqual(brokenLinks(published), []);
+  for (const { file, html } of pagesIn(published)) {
+    const card =
+      /property="og:image" content="https:\/\/asasigure\.com([^"]+)"/;
+    const path = card.exec(html)?.[1];
+    assert.ok(
+      path && existsSync(join(published, path)),
+      `${file} の、共有したときの画像がない`,
+    );
+  }
 
   const samplePhotos = globSync('src/content/photo/*.md')
     .filter((file) => /^sample: true$/m.test(readFileSync(file, 'utf8')))

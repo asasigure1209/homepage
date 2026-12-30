@@ -6,6 +6,8 @@ import Base from './Base.astro';
 interface Props {
   title: string;
   description: string;
+  image?: string;
+  hidden?: boolean;
 }
 
 const path = Astro.url.pathname;
@@ -29,7 +31,7 @@ const items = (await getSections()).map(({ label, href, d }) => ({
     <main>
       <slot />
     </main>
-    <footer class="caption sig-muted">© 2026 asasigure</footer>
+    <footer class="caption sig-muted">© 2027 asasigure</footer>
   </div>
 </Base>
 

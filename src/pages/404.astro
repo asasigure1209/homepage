@@ -1,0 +1,17 @@
+---
+import PageHead from '../components/PageHead.astro';
+import Site from '../layouts/Site.astro';
+import { Button } from '../sigureni';
+
+const description =
+  'URLが変わったか、なくなったようです。入り口から探してみてください。';
+---
+
+<Site
+  title="ページが見つかりません | asasigure"
+  description={description}
+  hidden
+>
+  <PageHead title="ページが見つかりません" description={description} />
+  <Button href="/">入り口に戻る</Button>
+</Site>

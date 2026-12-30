@@ -1,6 +1,6 @@
 ---
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
-import { Image } from 'astro:assets';
+import { getImage, Image } from 'astro:assets';
 import Site from '../../layouts/Site.astro';
 import { Button } from '../../sigureni';
 import { fullDate, getEntries } from '../../site';
@@ -23,9 +23,16 @@ type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const { photo, previous, next } = Astro.props;
 const { title, date, description, image, alt } = photo.data;
 const ratio = image.width / image.height;
+const card = await getImage({
+  src: image,
+  width: 1200,
+  height: 630,
+  fit: 'cover',
+  format: 'jpeg',
+});
 ---
 
-<Site title={`${title} | asasigure`} description={description}>
+<Site title={`${title} | asasigure`} description={description} image={card.src}>
   <figure class:list={{ tall: ratio < 1.25 }} style={`--ratio: ${ratio}`}>
     <Image
       src={image}
