@@ -11,13 +11,15 @@ import { getSections, shortDate } from '../site';
 const sections = await getSections();
 const updates = sections
   .flatMap(({ label, entries }) =>
-    entries.map((entry) => ({ ...entry, from: label })),
+    entries.flatMap((entry) =>
+      entry.data.date ? [{ ...entry, date: entry.data.date, from: label }] : [],
+    ),
   )
-  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
+  .sort((a, b) => b.date.getTime() - a.date.getTime())
   .slice(0, 4);
 const [latest, ...rest] = updates;
-const label = ({ from, data }: (typeof updates)[number]) =>
-  `${from}・${shortDate(data.date)}`;
+const label = ({ from, date }: (typeof updates)[number]) =>
+  `${from}・${shortDate(date)}`;
 ---
 
 <Site

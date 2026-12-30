@@ -5,7 +5,6 @@ import { artNames } from './art/shapes';
 
 const base = z.object({
   title: z.string(),
-  /** 写真では、撮影日 */
   date: z.coerce.date(),
   /** 記事の書き出し、好きな理由、写真のひとこと。一覧には1行目だけを出す */
   description: z.string(),
@@ -34,6 +33,8 @@ export const collections = {
     loader: glob({ base: './src/content/photo', pattern: '*.md' }),
     schema: ({ image }) =>
       base.extend({
+        /** 撮影日。分からなければ書かない */
+        date: base.shape.date.optional(),
         image: image(),
         /** 写っているものの説明。画像を見られない人に読み上げられる */
         alt: z.string(),

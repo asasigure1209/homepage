@@ -21,7 +21,7 @@ export const getStaticPaths = (async () => {
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
 const { photo, previous, next } = Astro.props;
-const { title, date, description, image, alt, sample } = photo.data;
+const { title, date, description, image, alt } = photo.data;
 const ratio = image.width / image.height;
 ---
 
@@ -37,10 +37,7 @@ const ratio = image.width / image.height;
     <figcaption>
       <h1 class="title">{title}</h1>
       <p class="reading sig-soft">{description}</p>
-      <p class="caption sig-muted">
-        {fullDate(date)}
-        {sample && '・見本'}
-      </p>
+      {date && <p class="caption sig-muted">{fullDate(date)}</p>}
       <div class="turn">
         {next !== photo && (
           <>

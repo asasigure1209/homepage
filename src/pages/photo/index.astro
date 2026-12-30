@@ -22,7 +22,9 @@ const [latest, ...rest] = photos;
         priority
       />
       <p class="body">{latest.data.title}</p>
-      <p class="caption sig-muted">{fullDate(latest.data.date)}</p>
+      {latest.data.date && (
+        <p class="caption sig-muted">{fullDate(latest.data.date)}</p>
+      )}
     </a>
   )}
   {rest.length > 0 && (

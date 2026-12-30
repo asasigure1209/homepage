@@ -1,7 +1,7 @@
 import { getCollection, type CollectionKey } from 'astro:content';
 import { PUBLISHED } from 'astro:env/server';
 
-/** 新しい順。公開したあとは見本を含まない */
+/** 新しい順。日付のないものは最後。公開したあとは見本を含まない */
 export async function getEntries<Name extends CollectionKey>(name: Name) {
   const entries = await getCollection(
     name,
@@ -11,7 +11,7 @@ export async function getEntries<Name extends CollectionKey>(name: Name) {
     .map((entry) => ({ ...entry, href: `/${name}/${entry.id}/` }))
     .sort(
       (a, b) =>
-        b.data.date.getTime() - a.data.date.getTime() ||
+        (b.data.date?.getTime() ?? 0) - (a.data.date?.getTime() ?? 0) ||
         a.id.localeCompare(b.id),
     );
 }
