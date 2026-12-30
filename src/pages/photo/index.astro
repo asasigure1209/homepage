@@ -5,7 +5,7 @@ import SampleNote from '../../components/SampleNote.astro';
 import Site from '../../layouts/Site.astro';
 import { getEntries, shortDate } from '../../site';
 
-const description = '雨のあとに見つけた景色を並べています。';
+const description = '撮った写真を並べています。';
 const photos = await getEntries('photo');
 const [latest, ...rest] = photos;
 ---
