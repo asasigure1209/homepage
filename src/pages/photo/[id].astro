@@ -11,7 +11,6 @@ export const getStaticPaths = (async () => {
     params: { id: photo.id },
     props: {
       photo,
-      count: `${i + 1}/${photos.length}`,
       // 端まで行くと、反対の端に続く
       previous: photos.at(i - 1)!,
       next: photos[(i + 1) % photos.length],
@@ -21,7 +20,7 @@ export const getStaticPaths = (async () => {
 
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
-const { photo, count, previous, next } = Astro.props;
+const { photo, previous, next } = Astro.props;
 const { title, date, description, image, alt, sample } = photo.data;
 const ratio = image.width / image.height;
 ---
@@ -39,7 +38,7 @@ const ratio = image.width / image.height;
       <h1 class="title">{title}</h1>
       <p class="reading sig-soft">{description}</p>
       <p class="caption sig-muted">
-        {fullDate(date)}・{count}
+        {fullDate(date)}
         {sample && '・見本'}
       </p>
       <div class="turn">

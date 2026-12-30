@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import PageHead from '../../components/PageHead.astro';
 import SampleNote from '../../components/SampleNote.astro';
 import Site from '../../layouts/Site.astro';
-import { getEntries, shortDate } from '../../site';
+import { fullDate, getEntries } from '../../site';
 
 const description = '撮った写真を並べています。';
 const photos = await getEntries('photo');
@@ -22,7 +22,7 @@ const [latest, ...rest] = photos;
         priority
       />
       <p class="body">{latest.data.title}</p>
-      <p class="caption sig-muted">{shortDate(latest.data.date)}</p>
+      <p class="caption sig-muted">{fullDate(latest.data.date)}</p>
     </a>
   )}
   {rest.length > 0 && (

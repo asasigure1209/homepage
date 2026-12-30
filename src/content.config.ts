@@ -5,6 +5,7 @@ import { artNames } from './art/shapes';
 
 const base = z.object({
   title: z.string(),
+  /** 写真では、撮影日 */
   date: z.coerce.date(),
   /** 記事の書き出し、好きな理由、写真のひとこと。一覧には1行目だけを出す */
   description: z.string(),
