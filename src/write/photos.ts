@@ -51,6 +51,8 @@ const isNew = () => shown.length > 0 && !shown[0].base;
 /** まだ出していない新しい写真。足した順 */
 const newPhotos = () =>
   [...drafts.values()].filter(({ base, sent }) => !base && !sent).sort(byAdded);
+/** 1回に出せる分だけを開く。公開できずに戻ったものと合わせて、多くなることがある */
+const nextPhotos = () => newPhotos().slice(0, PICTURES_MAX);
 
 const imageOf = ({ key, base }: Draft) =>
   base ? publishedPicture(base.id) : pictureOf(key);
@@ -68,7 +70,8 @@ pick.addEventListener('change', () => {
 });
 
 async function add(files: File[]) {
-  const room = PICTURES_MAX - newPhotos().length;
+  const room = Math.max(0, PICTURES_MAX - newPhotos().length);
+  const from = location.hash;
   const accepted = files.slice(0, room);
   const troubles: string[] = [];
   if (files.length > room) {
@@ -109,12 +112,13 @@ async function add(files: File[]) {
   for (const button of buttons) button.disabled = false;
   news();
   say('');
-  if (added.length) {
+  // 縮めている間に、ほかの写真を開いて書いていることもある
+  if (added.length && [from, '#new'].includes(location.hash)) {
     location.hash = 'new';
-    show(newPhotos());
+    show(nextPhotos());
     const card = cards.querySelector(`[data-key="${added[0]}"]`);
     card?.scrollIntoView();
-  }
+  } else if (!shown.length) drawLists();
   if (!troubles.length) return;
   if (shown.length) problem(troubles.join('\n'));
   else news(troubles.join('\n'));
@@ -128,9 +132,12 @@ function findTrouble() {
     const stop = (text: string, name: keyof Fields) => {
       look(false);
       problem(text);
-      cards
-        .querySelector<HTMLElement>(`[data-key="${key}"] [data-name="${name}"]`)
-        ?.focus();
+      const input = cards.querySelector<HTMLElement>(
+        `[data-key="${key}"] [data-name="${name}"]`,
+      )!;
+      const details = input.closest('details');
+      if (details) details.open = true;
+      input.focus();
       return true;
     };
     if (!base && !pictureOf(key)) {
@@ -145,6 +152,18 @@ function findTrouble() {
       return stop(
         `ひとことは${bodyMax.photo.toLocaleString()}字までです。いまは${length.toLocaleString()}字あります。`,
         'body',
+      );
+    }
+    const { slug } = fields;
+    if (
+      !base &&
+      slug &&
+      (posts?.some(({ id }) => id === slug) ||
+        shown.some((other) => other.key !== key && other.fields.slug === slug))
+    ) {
+      return stop(
+        `URLの名前「${slug}」は、ほかの写真と重なっています。`,
+        'slug',
       );
     }
   }
@@ -232,9 +251,10 @@ async function takeOut(key: string) {
     return;
   }
   drop(draft);
-  if (shown.length === 1) return closeDesk();
+  const next = nextPhotos();
+  if (!next.length) return closeDesk();
   problem();
-  show(shown.filter((other) => other !== draft));
+  show(next);
 }
 
 /* ---- 書く所 ---- */
@@ -323,7 +343,7 @@ async function drawPhotos(set: Draft[]) {
 
 /** URL の # のあとから、開く写真を決める */
 function wanted(): Draft[] {
-  if (location.hash === '#new') return newPhotos();
+  if (location.hash === '#new') return nextPhotos();
   const [, type, id] = /^#(draft|post)-([\w-]+)$/.exec(location.hash) ?? [];
   const drafted = [...drafts.values()].find(({ key, base }) =>
     type === 'draft' ? key === id && base : type === 'post' && base?.id === id,
@@ -363,7 +383,7 @@ onDraftsChanged(section, async (key) => {
     return;
   }
   const next = isNew()
-    ? newPhotos()
+    ? nextPhotos()
     : shown.flatMap((draft) => {
         const now = drafts.get(draft.key);
         if (now) return now.sent ? [] : [now];

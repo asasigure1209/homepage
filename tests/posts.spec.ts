@@ -482,6 +482,11 @@ test.describe('ログインした本人', () => {
     expect((await sendPhotos(request, taken)).body).toEqual({
       refusal: 'taken',
     });
+    // 画像だけが同じ名前のときも、上書きしない
+    const image = await toForm([{ slug: 'lake' }]);
+    expect((await sendPhotos(request, image)).body).toEqual({
+      refusal: 'taken',
+    });
     const outside = await request.post('/api/photos', {
       multipart: await toForm([{}]),
       headers: { origin: 'https://example.com' },

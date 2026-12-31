@@ -77,7 +77,12 @@ export async function loadPictures(inUse: (key: string) => boolean) {
 export async function savePicture(picture: Picture): Promise<boolean> {
   show(picture);
   try {
-    await done((await store('readwrite')).put(picture));
+    const { transaction } = (await store('readwrite')).put(picture);
+    // 書けたように見えても、空きが足りないと、最後に取り消される
+    await new Promise((resolve, reject) => {
+      transaction!.oncomplete = resolve;
+      transaction!.onabort = () => reject(transaction!.error);
+    });
     return true;
   } catch {
     unsaved.add(picture.key);

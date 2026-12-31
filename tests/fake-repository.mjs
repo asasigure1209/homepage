@@ -45,6 +45,7 @@ const files = {
   ),
   'src/content/photo/pond.md': readFileSync('tests/photo.md', 'utf8'),
   'src/content/photo/pond.jpg': Buffer.from('画像'),
+  'src/content/photo/lake.webp': Buffer.from('ほかの画像'),
 };
 refs.set('heads/main', addCommit(addTree(files), [], '初め'));
 process.env.VERCEL_GIT_COMMIT_SHA = refs.get('heads/main');

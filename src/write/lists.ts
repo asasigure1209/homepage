@@ -75,9 +75,11 @@ const doing = ({ removes, answer }: Delivery) =>
       ? 'サイトから消しています'
       : '検査しています';
 
+/** 返事を待つ時間（client.ts）より、少し長く */
+const answerWithin = section === 'photo' ? 3.5 : 1.5;
 /** 終わったかどうかを、もう待っても分からない */
 const isStuck = ({ at, answer }: Delivery) =>
-  Date.now() - at > (answer ? 30 : 1.5) * minute;
+  Date.now() - at > (answer ? 30 : answerWithin) * minute;
 
 const imageOf = ({ key, base }: Draft) =>
   base ? publishedPicture(base.id) : pictureOf(key);

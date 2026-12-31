@@ -59,6 +59,9 @@ const name = sectionNames[section];
     text-decoration: none;
     overflow-wrap: anywhere;
   }
+  #news :global(p) {
+    white-space: pre-line;
+  }
   /* 写真があれば、左に置く */
   .lists :global(.row:has(.picture)) {
     grid-template-columns: 72px minmax(0, 1fr);

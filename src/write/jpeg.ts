@@ -1,4 +1,4 @@
-// 写真のファイルから、撮影日だけを読む
+// JPEG の中の、絵のほかの部分（撮影情報など）を扱う
 
 /** JPEG に書かれた撮影日（YYYY-MM-DD）。書かれていなければ undefined */
 export function takenOn(bytes: Uint8Array): string | undefined {
@@ -54,4 +54,29 @@ function originalDate(view: DataView) {
   return Array.from({ length: 19 }, (_, index) =>
     String.fromCharCode(view.getUint8(start + index)),
   ).join('');
+}
+
+/**
+ * at から始まる部分が、絵に要るものだけか。
+ * APP0（JFIF）、APP2（色）、APP14（色）のほかは、撮影情報や書き込みの入る所
+ */
+export function isPlainPart(view: DataView, at: number) {
+  const marker = view.getUint8(at + 1);
+  // APP2 には、色のほかに、別の写真を足す書き方がある。色なら「ICC_」で始まる
+  if (marker === 0xe2) return view.getUint32(at + 4) === 0x4943435f;
+  return (marker >= 0xc0 && marker <= 0xdf) || [0xe0, 0xee].includes(marker);
+}
+
+/** 絵に要らない部分を除く。描き直した JPEG にも、色や大きさの撮影情報を付けるブラウザがある */
+export function onlyPicture(bytes: Uint8Array<ArrayBuffer>) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const kept = [bytes.subarray(0, 2)];
+  let at = 2;
+  // 0xda から先は、絵の中身
+  while (view.getUint8(at + 1) !== 0xda) {
+    const end = at + 2 + view.getUint16(at + 2);
+    if (isPlainPart(view, at)) kept.push(bytes.subarray(at, end));
+    at = end;
+  }
+  return new Blob([...kept, bytes.subarray(at)], { type: 'image/jpeg' });
 }

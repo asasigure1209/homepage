@@ -99,13 +99,18 @@ export async function listPosts(section: Section): Promise<Post[]> {
 
 /** 空いている URL の名前。書いた人が決めたものは、勝手に変えない */
 function newId(
-  { files }: Snapshot,
+  { files, others }: Snapshot,
   { slug }: Fields,
   date: string,
   /** 一緒に出すほかのものが、もう使う名前 */
   used: string[] = [],
 ) {
-  const taken = new Set([...files.map(({ name }) => idOf(name)), ...used]);
+  const taken = new Set([
+    ...files.map(({ name }) => idOf(name)),
+    // 画像も、同じ名前で置く。ほかの写真のものを上書きしない
+    ...[...others.keys()].map((name) => name.replace(/\.\w+$/, '')),
+    ...used,
+  ]);
   if (slug) {
     if (taken.has(slug)) throw new Refused('taken');
     return slug;

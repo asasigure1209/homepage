@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
 import { checkPicture } from '../src/server/picture.ts';
-import { takenOn } from '../src/write/exif.ts';
+import { onlyPicture, takenOn } from '../src/write/jpeg.ts';
 
 const plain = (width = 60, height = 40, channels = 3) =>
   sharp({ create: { width, height, channels, background: '#7fa3bf' } });
@@ -40,6 +40,18 @@ test('ほかの形式、大きすぎるもの、余分や欠けのあるもの�
     for (let length = 0; length < bytes.length; length += 7) {
       assert.equal(checkPicture(bytes.slice(0, length)), undefined);
     }
+  }
+});
+
+test('JPEG から、撮影情報だけを除く', async () => {
+  for (const image of [plain(), plain().withExif(exif)]) {
+    const bytes = await image.withIccProfile('p3').jpeg().toBuffer();
+    const rest = await onlyPicture(new Uint8Array(bytes)).arrayBuffer();
+    assert.ok(checkPicture(new Uint8Array(rest)));
+    const { icc } = await sharp(rest).metadata();
+    assert.ok(icc);
+    const pixels = (input) => sharp(input).raw().toBuffer();
+    assert.deepEqual(await pixels(rest), await pixels(bytes));
   }
 });
 

@@ -124,6 +124,10 @@ const { section } = Astro.props;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* 知らせることがいくつかあれば、行を分ける */
+  #problem p {
+    white-space: pre-line;
+  }
   #problem {
     margin: 0 var(--space-16) var(--space-8);
   }

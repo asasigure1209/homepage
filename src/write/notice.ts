@@ -1,6 +1,7 @@
 import { RefusedByServer } from './client';
 import { find, make } from './dom';
 import { BEST_MAX, type Refusal } from './post';
+import { section } from './section';
 
 // 書いている人に知らせる文と、出す所
 
@@ -19,6 +20,15 @@ export const refusals: Record<Refusal, string> = {
     '開いたあとに、別の所で変わっています。上書きしないように、止めました。原稿をコピーして変更を取り消し、もう一度開いてください。',
   busy: 'ひとつ前の公開が、まだ終わっていません。終わってから、もう一度押してください。',
   unreachable: 'つながりませんでした。少し待って、もう一度お試しください。',
+  // 写真の画面には、設定も、原稿のコピーもない
+  ...(section === 'photo' && {
+    invalid:
+      '公開できない内容が入っています。題名、ひとこと、撮影日を見直してください。',
+    taken:
+      'URLの名前が、ほかの写真と重なっています。「読み上げ用の説明と、URL」を開いて、変えてください。',
+    changed:
+      '開いたあとに、別の所で変わっています。上書きしないように、止めました。「そのほかの操作」で変更を取り消し、もう一度開いてください。',
+  }),
 };
 
 export const reasonOf = (error: unknown): Refusal => {

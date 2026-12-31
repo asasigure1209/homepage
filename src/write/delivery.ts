@@ -12,7 +12,7 @@ import { closeDesk, freezeDesk } from './frame';
 import { drawLists, loadPosts } from './lists';
 import { news, problem, reasonOf, refusals, say, signIn } from './notice';
 import { nameOf, sectionNames, type Sent } from './post';
-import { byAdded } from './pictures';
+import { byAdded, forgetPicture } from './pictures';
 import { section } from './section';
 
 // 公開と削除を頼み、終わるまで見届ける
@@ -22,7 +22,7 @@ let following: ReturnType<typeof setTimeout>;
 
 /** 「題名」。まとめて出したときは、残りの数を添える */
 const namesOf = ([first, ...rest]: Draft[]) =>
-  `「${nameOf(first)}」${rest.length ? `ほか${rest.length}枚` : ''}`;
+  `「${nameOf(first)}」${rest.length ? `ほか${rest.length}件` : ''}`;
 
 interface Order {
   /** 1回でまとめて頼むもの。写真のほかは、いつも1つ */
@@ -109,7 +109,10 @@ async function followOne(commit: string) {
   const name = namesOf(set);
   const { removes, answer } = set[0].sent!;
   if (progress === 'live') {
-    for (const { key } of set) dropDraft(key);
+    for (const { key } of set) {
+      dropDraft(key);
+      forgetPicture(key);
+    }
     if (removes) news(`${name}を削除しました。`);
     else {
       const page = set.length > 1 ? '' : `${answer!.id}/`;

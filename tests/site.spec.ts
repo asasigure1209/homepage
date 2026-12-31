@@ -85,17 +85,15 @@ test('写真を開き、矢印キーで次の写真に移って戻れる', async
   test.skip(photoCount < 2, '写真が2枚ない');
   await page.goto('/photo/');
   await page.getByRole('main').getByRole('link').first().click();
-  const title = page.getByRole('heading', { level: 1 });
-  // 題名が出ても、矢印キーが効くのは読み込みが終わってから
-  await expect(title).not.toHaveText('写真');
-  await page.waitForLoadState('load');
-  const first = await title.innerText();
+  // 題名は同じかもしれないので、URL で見分ける。
+  // 矢印キーが効くのは、読み込みが終わってから（waitForURL はそこまで待つ）
+  await page.waitForURL('/photo/*/');
+  const first = page.url();
 
   await page.keyboard.press('ArrowRight');
-  await expect(title).not.toHaveText(first);
-  await page.waitForLoadState('load');
+  await page.waitForURL((url) => url.href !== first);
   await page.keyboard.press('ArrowLeft');
-  await expect(title).toHaveText(first);
+  await page.waitForURL(first);
 
   await page.getByRole('link', { name: '一覧に戻る' }).click();
   await expect(page).toHaveURL('/photo/');

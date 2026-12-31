@@ -1,3 +1,4 @@
+import { isPlainPart } from '../write/jpeg.ts';
 import { PICTURE_SIDE_MAX } from '../write/post.ts';
 
 // 送られてきた写真が、サイトに置いてよいものかを確かめる。
@@ -60,10 +61,6 @@ function measureWebp(bytes: Uint8Array, view: DataView): Size | undefined {
   return size;
 }
 
-/** APP0（JFIF）、APP2（色）、APP14（色）のほかは、撮影情報や書き込みの入る所 */
-const isPlainJpegPart = (marker: number) =>
-  (marker >= 0xc0 && marker <= 0xdf) || [0xe0, 0xe2, 0xee].includes(marker);
-
 function measureJpeg(bytes: Uint8Array, view: DataView): Size | undefined {
   if (view.getUint16(0) !== 0xffd8) return;
   let size: Size | undefined;
@@ -73,9 +70,7 @@ function measureJpeg(bytes: Uint8Array, view: DataView): Size | undefined {
     // 終わりのあとに、別のものが付いていてはいけない
     if (marker === 0xd9) return at + 2 === bytes.length ? size : undefined;
     const length = view.getUint16(at + 2);
-    if (!isPlainJpegPart(marker)) return;
-    // APP2 には、色のほかに、別の写真を足す書き方がある
-    if (marker === 0xe2 && textAt(bytes, at + 4, 11) !== 'ICC_PROFILE') return;
+    if (!isPlainPart(view, at)) return;
     if (
       marker >= 0xc0 &&
       marker <= 0xcf &&

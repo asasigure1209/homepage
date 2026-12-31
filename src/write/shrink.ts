@@ -1,4 +1,4 @@
-import { takenOn } from './exif';
+import { onlyPicture, takenOn } from './jpeg';
 import { PICTURE_BYTES_MAX, PICTURE_SIDE_MAX, today } from './post';
 
 // 選んだ写真を、端末の中で小さくする。描き直すので、位置情報などの撮影情報は消える
@@ -17,9 +17,9 @@ const encode = (canvas: HTMLCanvasElement, type: string, quality: number) =>
 /** WebP にする。作れないブラウザでは JPEG にする */
 async function toPhoto(canvas: HTMLCanvasElement, quality: number) {
   const webp = await encode(canvas, 'image/webp', quality);
-  return webp?.type === 'image/webp'
-    ? webp
-    : encode(canvas, 'image/jpeg', quality);
+  if (webp?.type === 'image/webp') return webp;
+  const jpeg = await encode(canvas, 'image/jpeg', quality);
+  return jpeg && onlyPicture(new Uint8Array(await jpeg.arrayBuffer()));
 }
 
 /** 開けない形式なら、投げる */

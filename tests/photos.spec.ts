@@ -181,7 +181,7 @@ test('写真をまとめて足し、題名を付けて、1回で公開できる'
   server.progress = 'live';
   await page.reload();
   await expect(page.locator('#news')).toContainText(
-    '「海」ほか1枚を公開しました',
+    '「海」ほか1件を公開しました',
   );
   await expect(page.getByRole('link', { name: '写真を見る' })).toHaveAttribute(
     'href',
@@ -292,7 +292,7 @@ test('公開できなかったら、写真も書いたものも下書きに戻�
   server.progress = 'failed';
   await page.reload();
   await expect(page.locator('#news')).toContainText(
-    '「海」ほか1枚を公開できませんでした',
+    '「海」ほか1件を公開できませんでした',
   );
   await page.locator('#drafts').getByRole('link').click();
   await expect(title(page, 1)).toHaveValue('山');
@@ -338,6 +338,72 @@ test('公開した写真を、直して消せる', async ({ page }) => {
   });
 });
 
+test('たまりすぎたら、8枚ずつ出す', async ({ page }) => {
+  const server = await open(page);
+  const photo = await small();
+  const many = (count: number, name: string) =>
+    Array.from({ length: count }, (_, i) => jpeg(`${name}${i}.jpg`, photo));
+  const fillAll = async (name: string) => {
+    for (let i = 0; i < (await cards(page).count()); i++) {
+      await title(page, i).fill(`${name}${i}`);
+    }
+  };
+  await choose(page, many(8, 'a'));
+  await expect(cards(page)).toHaveCount(8);
+  await fillAll('先');
+  await toLook(page);
+  await press(page, '8枚を公開する');
+  await expect(page.locator('#sent').getByRole('listitem')).toHaveCount(8);
+  await choose(page, many(2, 'b'));
+  await expect(cards(page)).toHaveCount(2);
+  await fillAll('後');
+  server.progress = 'failed';
+  await page.goto('/write/photo/');
+  await expect(page.locator('#drafts')).toContainText('10枚');
+
+  await choose(page, many(1, 'c'));
+  await expect(page.locator('#news')).toContainText('1枚は足していません');
+  await page.locator('#drafts').getByRole('link').click();
+  await expect(cards(page)).toHaveCount(8);
+  await toLook(page);
+  server.progress = 'checking';
+  await press(page, '8枚を公開する');
+  await expect(page.locator('#drafts')).toContainText('2枚');
+  expect(server.sent.map((set) => set.length)).toEqual([8, 8]);
+});
+
+test('重なった URL の名前は、その写真を開いて知らせる', async ({ page }) => {
+  await open(page);
+  await choose(page, [
+    jpeg('1.jpg', await small()),
+    jpeg('2.jpg', await small()),
+  ]);
+  await title(page).fill('海');
+  await title(page, 1).fill('山');
+  const details = cards(page).nth(1).getByText('読み上げ用の説明と、URL');
+  const slug = cards(page).nth(1).getByLabel('URLの名前');
+  await details.click();
+  await slug.fill('pond');
+  await details.click();
+  await expect(slug).toBeHidden();
+  await toLook(page);
+  await press(page, '2枚を公開する');
+  await expect(page.getByRole('alert')).toContainText('「pond」は');
+  await expect(slug).toBeFocused();
+});
+
+test('端末の空きが足りなければ、足したときに知らせる', async ({ page }) => {
+  await open(page);
+  const session = await page.context().newCDPSession(page);
+  await session.send('Storage.overrideQuotaForOrigin', {
+    origin: new URL(page.url()).origin,
+    quotaSize: 1000,
+  });
+  await choose(page, [jpeg('1.jpg', await phonePhoto())]);
+  await expect(page.getByRole('alert')).toContainText('保存できません');
+  await expect(cards(page).locator('img')).toBeVisible();
+});
+
 test('細かい写真も、送れる容量に収める', async ({ page }) => {
   const server = await open(page);
   const noise = await sharp({
@@ -361,13 +427,15 @@ test('細かい写真も、送れる容量に収める', async ({ page }) => {
 });
 
 test('WebP を作れないブラウザでは、JPEG にする', async ({ page }) => {
-  await page.addInitScript(() => {
-    const toBlob = HTMLCanvasElement.prototype.toBlob;
-    HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+  // 描き直した JPEG に、撮影情報を付けるブラウザもある
+  const photo = await phonePhoto({ width: 1920, height: 1280 });
+  await page.addInitScript((noted) => {
+    HTMLCanvasElement.prototype.toBlob = function (callback, type) {
+      const bytes = Uint8Array.from(atob(noted), (c) => c.charCodeAt(0));
       const known = type === 'image/webp' ? 'image/png' : type;
-      return toBlob.call(this, callback, known, quality);
+      callback(new Blob([bytes], { type: known }));
     };
-  });
+  }, photo.toString('base64'));
   const server = await open(page);
   await choose(page, [jpeg('1.jpg', await phonePhoto())]);
   await title(page).fill('海');
