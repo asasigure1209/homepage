@@ -44,6 +44,11 @@ const { title, date, kind, sample } = Astro.props;
     gap: var(--space-12);
   }
   /* ここから下は、Markdown から作られる本文 */
+  article > :global(:is(p, ul, ol, blockquote)) {
+    /* 長い文は、言葉の切れ目で改行すると、行の長さがばらつく */
+    word-break: normal;
+    line-break: strict;
+  }
   article > :global(h2),
   article > :global(h3) {
     margin-top: var(--space-16);

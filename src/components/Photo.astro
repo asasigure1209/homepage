@@ -43,6 +43,9 @@ const { title, description, date, ratio } = Astro.props;
   }
   .lines {
     white-space: pre-line;
+    /* 記事の本文と同じ改行 */
+    word-break: normal;
+    line-break: strict;
   }
   @media (min-width: 720px) {
     figure {
