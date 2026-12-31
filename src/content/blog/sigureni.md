@@ -1,6 +1,6 @@
 ---
 title: デザインシステム「sigureni」を作った話
-date: 2027-01-01
+date: 2026-12-31
 kind: デザイン
 description: 自分用に「sigureni（しぐれ煮）」というデザインシステムを作りました。このサイトもそれを使って作っています。
 art: sigureni

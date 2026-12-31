@@ -51,7 +51,7 @@ alt: 雲の切れ間から差す光と、静かな水面
 
 ## 公開する
 
-`astro.config.mjs` の `PUBLISHED` を `true` にすると、検索結果に載るようになり、見本がすべて消えます。公開版は `PUBLISHED=true npm run build` で先に確かめられます。
+2026-12-31 に公開しました。main に入れると、自動で本番に出ます。`PUBLISHED=false npm run build` にすると、検索結果に載らず、見本も入った版を手元で作れます。
 
 ## サーバーで動く所
 

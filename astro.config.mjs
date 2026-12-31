@@ -32,11 +32,11 @@ export default defineConfig({
   integrations: [react(), noImageEndpoint],
   env: {
     schema: {
-      // 公開日に default を true にする。検索結果に載り、見本がすべて消える
+      // false にすると、検索結果に載らず、見本も出る
       PUBLISHED: envField.boolean({
         context: 'server',
         access: 'public',
-        default: false,
+        default: true,
       }),
       // ログインの鍵。Vercel の環境変数（Production）だけに置く。なければログインを出さない
       GITHUB_CLIENT_ID: secret(),
