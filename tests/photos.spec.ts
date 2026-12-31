@@ -88,6 +88,24 @@ const cards = (page: Page) => page.locator('#cards > section');
 const title = (page: Page, index = 0) =>
   cards(page).nth(index).getByLabel('題名', { exact: true });
 
+/** 書く所の写真が、つぶれも伸びもしていないか */
+const keepsRatio = async (page: Page) => {
+  for (const image of await cards(page).locator('img').all()) {
+    const { shown, real, height } = await image.evaluate(
+      async (img: HTMLImageElement) => {
+        await img.decode();
+        return {
+          shown: img.clientWidth / img.clientHeight,
+          real: img.naturalWidth / img.naturalHeight,
+          height: img.clientHeight / innerHeight,
+        };
+      },
+    );
+    expect(Math.abs(shown / real - 1)).toBeLessThan(0.02);
+    expect(height).toBeLessThan(0.4);
+  }
+};
+
 const jpeg = (name: string, buffer: Buffer) => ({
   name,
   mimeType: 'image/jpeg',
@@ -126,6 +144,7 @@ test('写真をまとめて足し、題名を付けて、1回で公開できる'
     '2026-06-14',
   );
   await expect(cards(page).nth(1).getByLabel('撮影日')).toHaveValue('');
+  await keepsRatio(page);
   await fits(page);
 
   await toLook(page);
@@ -302,6 +321,7 @@ test('公開できなかったら、写真も書いたものも下書きに戻�
 test('公開した写真を、直して消せる', async ({ page }) => {
   const server = await open(page, '#post-pond');
   await expect(title(page)).toHaveValue('池');
+  await keepsRatio(page);
   await expect(cards(page).getByLabel('URLの名前')).toBeHidden();
   await expect(page.getByRole('button', { name: '写真を足す' })).toBeHidden();
   await cards(page).getByLabel('撮影日').fill('2025-05-05');

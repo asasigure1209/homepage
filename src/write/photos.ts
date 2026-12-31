@@ -270,6 +270,7 @@ function cardOf({ key, fields, base }: Draft, index: number, count: number) {
     image.src = picture.large;
     image.width = picture.width;
     image.height = picture.height;
+    image.style.setProperty('--ratio', String(picture.width / picture.height));
   } else image.remove();
   for (const part of card.querySelectorAll<HTMLElement>('[data-new]')) {
     part.hidden = Boolean(base);

@@ -117,8 +117,9 @@ import { PICTURES_MAX, today } from './post';
   }
   .card img {
     display: block;
-    max-width: 100%;
-    max-height: 38vh;
+    /* 高さを 38vh までにしても、縦横の比を保つ。--ratio は幅 ÷ 高さ */
+    width: min(100%, calc(38vh * var(--ratio)));
+    height: auto;
     border-radius: var(--radius-m);
     background: var(--surface-tint);
   }
