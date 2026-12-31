@@ -35,6 +35,9 @@ export const setOpened = (draft: Draft | undefined) => {
 };
 /** 端末に残せず、画面だけが持っているもの */
 const unsaved = new Set<string>();
+addEventListener('beforeunload', (event) => {
+  if (unsaved.size) event.preventDefault();
+});
 
 function read(text: string | null): Draft | undefined {
   try {

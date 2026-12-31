@@ -10,7 +10,8 @@ function drawNotes(rooms: HTMLElement) {
     const sent = stored.filter((draft) => draft.sent).length;
     const drafts = stored.length - sent;
     const parts = [
-      sent && `公開の途中 ${sent}件`,
+      // 終わったかどうかは、種類ごとのページが聞く。ここでは分からない
+      sent && `確認中 ${sent}件`,
       drafts && `下書き ${drafts}件`,
     ].filter(Boolean);
     if (!parts.length) continue;

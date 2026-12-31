@@ -15,6 +15,7 @@ const { section } = Astro.props;
 
 <Frame
   title={sectionNames[section]}
+  tab={`${sectionNames[section]}を書く`}
   description="下書きは、この端末の中にだけ残ります。長く開かないと、消えることがあります。"
 >
   <div class="back" slot="back">

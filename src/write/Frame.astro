@@ -7,14 +7,16 @@ import { Nav, ThemeSwitch } from '../sigureni';
 
 interface Props {
   title: string;
+  /** ブラウザのタブに出す名前。なければ title */
+  tab?: string;
   description: string;
 }
 
-const { title, description } = Astro.props;
+const { title, tab = title, description } = Astro.props;
 ---
 
 <Base
-  title={`${title} | asasigure`}
+  title={`${tab} | asasigure`}
   description="持ち主だけが使う画面です。"
   hidden
 >

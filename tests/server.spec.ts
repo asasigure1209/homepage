@@ -1,27 +1,42 @@
+import { giveSession } from './session';
 import { expect, test } from './test';
+
+const privately = {
+  'cache-control': 'private, no-store',
+  'content-security-policy': "frame-ancestors 'none'",
+};
 
 test('書く画面は、どこにも控えを残さず、検索結果にも載せない', async ({
   request,
 }) => {
   const response = await request.get('/write/');
   expect(response.status()).toBe(200);
-  expect(response.headers()['cache-control']).toBe('private, no-store');
-  expect(response.headers()['content-security-policy']).toBe(
-    "frame-ancestors 'none'",
-  );
+  expect(response.headers()).toMatchObject(privately);
   expect(await response.text()).toContain(
     '<meta name="robots" content="noindex">',
   );
 });
 
-test('種類ごとの書く画面は、ログインしていなければ、入り口に送る', async ({
-  request,
+test('種類ごとの書く画面は、本人だけに出し、ほかの人は入り口に送る', async ({
+  page,
 }) => {
+  const { request } = page;
   for (const path of ['/write/blog/', '/write/favorites/']) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(302);
-    expect(response.headers().location, path).toBe('/write/');
-    expect(await response.text(), path).not.toContain('<textarea');
+    expect(response.headers(), path).toMatchObject({
+      ...privately,
+      location: '/write/',
+    });
+    expect(await response.text(), path).toBe('');
+  }
+  await giveSession(page);
+  for (const path of ['/write/blog/', '/write/favorites/']) {
+    const response = await request.get(path);
+    expect(response.headers(), path).toMatchObject(privately);
+    const html = await response.text();
+    expect(html, path).toContain('<textarea');
+    expect(html, path).toContain('<meta name="robots" content="noindex">');
   }
 });
 

@@ -1,11 +1,11 @@
 ---
-import { isOwner, keepPrivate } from '../../server/auth';
+import { isOwner, keepPrivate, toEntrance } from '../../server/auth';
 import Room from '../../write/Room.astro';
 
 export const prerender = false;
 
+if (!isOwner(Astro.cookies)) return toEntrance();
 keepPrivate(Astro.response.headers);
-if (!isOwner(Astro.cookies)) return Astro.redirect('/write/');
 ---
 
 <Room section="blog" />

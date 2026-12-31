@@ -187,6 +187,52 @@ test('入り口から、記事とお気に入りの画面に分かれ、互い�
   await expect(body(page)).toHaveValue('雨が降りました。');
 });
 
+test('別のタブで変えた下書きは、同じ種類の画面にだけ届く', async ({ page }) => {
+  await open(page);
+  const favorites = await page.context().newPage();
+  await favorites.goto('/write/favorites/');
+  await expect(favorites.locator('#posts')).toContainText('長ぐつ');
+  // 描き直すと、印は消える
+  await favorites
+    .locator('#posts li')
+    .first()
+    .evaluate((row) => (row.dataset.mark = 'kept'));
+
+  const other = await page.context().newPage();
+  await other.goto('/write/blog/');
+  await startNew(other);
+  await title(other).fill('傘の話');
+  await press(other, '戻る');
+  await expect(page.locator('#drafts')).toContainText('傘の話');
+  await other.locator('#drafts').getByRole('link').click();
+  await more(other, '下書きを捨てる');
+  await press(other, '捨てる');
+  await expect(page.locator('#drafts')).toBeHidden();
+  await expect(favorites.locator('[data-mark="kept"]')).toHaveCount(1);
+});
+
+test('端末に保存できないときは、離れる前に確かめる', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error('いっぱい');
+    };
+  });
+  await open(page);
+  await startNew(page);
+  await title(page).pressSequentially('傘');
+  await expect(page.getByRole('alert')).toContainText('保存できません');
+  await press(page, '戻る');
+  const asked = page.waitForEvent('dialog');
+  const leaving = page
+    .getByRole('link', { name: '書く画面の入り口に戻る' })
+    .click();
+  const dialog = await asked;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  await leaving;
+  await expect(page.locator('#drafts')).toContainText('傘');
+});
+
 test('お気に入りを、絵を選んで公開できる', async ({ page }) => {
   const server = await open(page, '/write/favorites/');
   await fits(page);
@@ -404,6 +450,12 @@ test('見た目を確かめ、設定を決めて公開すると、サイトに�
   await press(page, '公開する');
   await expect(page.locator('#sent')).toContainText('検査しています');
   await expect(page.locator('#drafts')).toBeHidden();
+  const entrance = await page.context().newPage();
+  await entrance.goto('/write/');
+  await expect(entrance.getByRole('link', { name: '記事' })).toContainText(
+    '確認中 1件',
+  );
+  await entrance.close();
   expect(server.asked).toEqual([
     {
       method: 'POST',

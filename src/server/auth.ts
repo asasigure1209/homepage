@@ -43,6 +43,13 @@ export function keepPrivate(headers: Headers) {
   headers.set('content-security-policy', "frame-ancestors 'none'");
 }
 
+/** 本人でない人を、ログインのある入り口に送る */
+export function toEntrance() {
+  const headers = new Headers({ location: '/write/' });
+  keepPrivate(headers);
+  return new Response(null, { status: 302, headers });
+}
+
 export function isOwner(cookies: AstroCookies): boolean {
   if (!config) return false;
   const sealed = cookies.get(SESSION)?.value;
