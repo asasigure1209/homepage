@@ -45,3 +45,10 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <slot />
   </body>
 </html>
+
+<style is:global>
+  /* 中身の短いページでも、スクロールバーの分をあけておく。ページを移ったとき、横にずれない */
+  html {
+    scrollbar-gutter: stable;
+  }
+</style>
