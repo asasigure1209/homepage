@@ -57,6 +57,16 @@ alt: 雲の切れ間から差す光と、静かな水面
 
 ページは、ビルドのときに作った HTML をそのまま返します。サーバーで動くのは `export const prerender = false` を書いた所だけで、Vercel の関数になります。
 
+書く画面（`/write/`）は、GitHub でログインした持ち主だけが使えます。ログインには、次の環境変数が要ります。Vercel の Production にだけ置きます。そろっていなければ、ログインは出ません。
+
+| 名前                   | 中身                                                   |
+| ---------------------- | ------------------------------------------------------ |
+| `GITHUB_CLIENT_ID`     | GitHub App の Client ID                                |
+| `GITHUB_CLIENT_SECRET` | GitHub App の Client secret                            |
+| `SESSION_SECRET`       | Cookie に封をする合言葉。`openssl rand -hex 32` で作る |
+
+`SESSION_SECRET` を変えると、すべての端末がログアウトします。
+
 ## 部品
 
 部品は `src/sigureni/` にあります。`npm run dev` のあと、http://localhost:4321/sigureni で見本を見られます。

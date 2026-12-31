@@ -17,6 +17,14 @@ const noImageEndpoint = {
   },
 };
 
+const secret = (rules = {}) =>
+  envField.string({
+    context: 'server',
+    access: 'secret',
+    optional: true,
+    ...rules,
+  });
+
 export default defineConfig({
   site: 'https://asasigure.com',
   // ページはビルドのときに作る。サーバーで動くのは prerender = false を書いた所だけ
@@ -30,6 +38,10 @@ export default defineConfig({
         access: 'public',
         default: false,
       }),
+      // ログインの鍵。Vercel の環境変数（Production）だけに置く。なければログインを出さない
+      GITHUB_CLIENT_ID: secret(),
+      GITHUB_CLIENT_SECRET: secret(),
+      SESSION_SECRET: secret({ min: 32 }),
     },
   },
   // コードの色を、明るさの切り替えに合わせる

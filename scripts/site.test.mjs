@@ -65,6 +65,7 @@ test('公開すると、見本が消えて検索結果に載る', async () => {
   }
   assert.match(write, /<h1[^>]*>書く</);
   assert.ok(write.includes('noindex'), '書く画面が検索結果に載る');
+  assert.ok(!write.includes('<form'), '鍵がないのに、ログインを出している');
 
   const samples = globSync('src/content/**/*.md')
     .map((file) => readFileSync(file, 'utf8'))
