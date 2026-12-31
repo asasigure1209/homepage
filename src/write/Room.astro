@@ -1,0 +1,38 @@
+---
+// ひとつの種類の一覧と、書く所
+import { Button } from '../sigureni';
+import Desk from './Desk.astro';
+import Frame from './Frame.astro';
+import Lists from './Lists.astro';
+import { sectionNames, type Section } from './post';
+
+interface Props {
+  section: Section;
+}
+
+const { section } = Astro.props;
+---
+
+<Frame
+  title={sectionNames[section]}
+  description="下書きは、この端末の中にだけ残ります。長く開かないと、消えることがあります。"
+>
+  <div class="back" slot="back">
+    <Button variant="quiet" href="/write/">
+      書く画面の入り口に戻る
+    </Button>
+  </div>
+  <Lists section={section} />
+  <Desk slot="desk" section={section} />
+</Frame>
+
+<style>
+  .back {
+    display: flex;
+    margin-left: calc(var(--space-12) * -1);
+  }
+  .back :global(.sig-button) {
+    width: auto;
+    padding-inline: var(--space-12);
+  }
+</style>

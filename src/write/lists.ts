@@ -8,14 +8,8 @@ import {
   type Draft,
 } from './drafts';
 import { news, reasonOf, refusals, signIn } from './notice';
-import {
-  nameOf,
-  sectionNames,
-  sections,
-  type Fields,
-  type Post,
-  type Section,
-} from './post';
+import { nameOf, sectionNames, type Fields, type Post } from './post';
+import { section } from './section';
 import { firstParagraph } from './text';
 
 // 公開の途中、下書き、公開したものの一覧
@@ -34,15 +28,12 @@ function when(time: number) {
 }
 
 /** 一覧の2行目。お気に入りは、サイトの一覧と同じ1行目 */
-const summary = ({
-  section,
-  fields: { body },
-}: Pick<Draft, 'section' | 'fields'>) =>
+const summary = ({ body }: Fields) =>
   section === 'blog' ? firstParagraph(body) : body.trim().split('\n')[0];
 
 function row(
   href: string | undefined,
-  item: { section: Section; fields: Fields },
+  item: { fields: Fields },
   caption: string,
 ) {
   const line = document.createElement('li');
@@ -50,7 +41,7 @@ function row(
   if (href) link.setAttribute('href', href);
   link.append(
     make('p', 'heading', nameOf(item)),
-    make('p', 'body sig-soft one-line', summary(item)),
+    make('p', 'body sig-soft one-line', summary(item.fields)),
     make('p', 'caption sig-muted', caption),
   );
   line.append(link);
@@ -60,7 +51,7 @@ function row(
 function fill(id: string, rows: HTMLElement[]) {
   const list = find(id);
   list.replaceChildren(...rows);
-  if (id !== 'blog') list.closest('section')!.hidden = !rows.length;
+  if (id !== 'posts') list.closest('section')!.hidden = !rows.length;
 }
 
 const doing = ({ removes, answer }: Delivery) =>
@@ -103,9 +94,6 @@ function sentRow(draft: Draft) {
   return line;
 }
 
-/** 種類をまたいでも重ならない名前。URL の # のあとにも使う */
-const nameIn = (section: Section, id?: string) => `${section}-${id}`;
-
 export function drawLists() {
   const all = [...drafts.values()]
     .filter(({ sent, updatedAt }) => sent || updatedAt)
@@ -119,43 +107,33 @@ export function drawLists() {
         row(
           `#draft-${draft.key}`,
           draft,
-          `${when(draft.updatedAt)}・${draft.base ? `公開した${sectionNames[draft.section]}の直しかけ` : sectionNames[draft.section]}`,
+          `${when(draft.updatedAt)}${draft.base ? `・公開した${sectionNames[section]}の直しかけ` : ''}`,
         ),
       ),
   );
   const drafted = new Set(
-    all.map(({ section, base, sent }) =>
-      nameIn(section, base?.id ?? sent?.answer?.id),
-    ),
+    all.map(({ base, sent }) => base?.id ?? sent?.answer?.id),
   );
-  for (const section of sections) {
-    fill(
-      section,
-      (posts ?? [])
-        .filter(
-          (post) =>
-            post.section === section && !drafted.has(nameIn(section, post.id)),
-        )
-        .map((post) =>
-          row(
-            `#${nameIn(section, post.id)}`,
-            post,
-            `${post.fields.date.replaceAll('-', '/')}・${post.fields.kind}`,
-          ),
+  fill(
+    'posts',
+    (posts ?? [])
+      .filter(({ id }) => !drafted.has(id))
+      .map((post) =>
+        row(
+          `#post-${post.id}`,
+          post,
+          `${post.fields.date.replaceAll('-', '/')}・${post.fields.kind}`,
         ),
-    );
-  }
+      ),
+  );
   const state = find('posts-state');
-  if (posts) {
-    const written = posts.some(({ section }) => section === 'blog');
-    state.textContent = written ? '' : 'まだありません';
-  }
+  if (posts) state.textContent = posts.length ? '' : 'まだありません';
   state.hidden = !state.textContent;
 }
 
 export async function loadPosts() {
   try {
-    posts = await fetchPosts();
+    posts = await fetchPosts(section);
   } catch (error) {
     const reason = reasonOf(error);
     find('posts-state').textContent = refusals[reason];

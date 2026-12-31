@@ -26,6 +26,7 @@ export interface Delivery {
 
 const PREFIX = 'asasigure:draft:';
 
+/** 開いているページの種類の下書き */
 export const drafts = new Map<string, Draft>();
 /** 画面で開いている原稿 */
 export let opened: Draft | undefined;
@@ -50,17 +51,24 @@ function read(text: string | null): Draft | undefined {
   }
 }
 
-/** 端末にあるものを、すべて読み直す */
-export function loadDrafts() {
-  for (const key of drafts.keys()) if (!unsaved.has(key)) drafts.delete(key);
+/** 端末にある、その種類の下書き */
+export function storedDrafts(section: Section): Draft[] {
   try {
-    for (const name of Object.keys(localStorage)) {
-      if (!name.startsWith(PREFIX)) continue;
-      const draft = read(localStorage.getItem(name));
-      if (draft && !unsaved.has(draft.key)) drafts.set(draft.key, draft);
-    }
+    return Object.keys(localStorage)
+      .filter((name) => name.startsWith(PREFIX))
+      .map((name) => read(localStorage.getItem(name)))
+      .filter((draft) => draft?.section === section) as Draft[];
   } catch {
-    // 保存を禁じた端末。書くことはできるので、save が知らせる
+    // 保存を禁じた端末。書くことはできるので、saveDraft が知らせる
+    return [];
+  }
+}
+
+/** 端末にあるものを、すべて読み直す */
+export function loadDrafts(section: Section) {
+  for (const key of drafts.keys()) if (!unsaved.has(key)) drafts.delete(key);
+  for (const draft of storedDrafts(section)) {
+    if (!unsaved.has(draft.key)) drafts.set(draft.key, draft);
   }
 }
 
@@ -73,11 +81,15 @@ export function freshDraft(key: string): Draft | undefined {
   return draft;
 }
 
-/** 別のタブで下書きが変わったら知らせる */
-export function onDraftsChanged(listen: (key: string) => void) {
-  addEventListener('storage', ({ key }) => {
+/** 別のタブで、同じ種類の下書きが変わったら知らせる */
+export function onDraftsChanged(
+  section: Section,
+  listen: (key: string) => void,
+) {
+  addEventListener('storage', ({ key, oldValue, newValue }) => {
     if (!key?.startsWith(PREFIX)) return;
-    loadDrafts();
+    if (read(newValue ?? oldValue)?.section !== section) return;
+    loadDrafts(section);
     listen(key.slice(PREFIX.length));
   });
 }

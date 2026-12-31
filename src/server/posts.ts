@@ -5,7 +5,6 @@ import {
   BEST_MAX,
   emptyFields,
   sectionNames,
-  sections,
   today,
   type Fields,
   type Post,
@@ -66,20 +65,16 @@ const idOf = (name: string) => name.replace(/\.md$/, '');
 const fileOf = ({ files }: Snapshot, id: string) =>
   files.find(({ name }) => name === `${id}.md`);
 
-async function listSection(section: Section): Promise<Post[]> {
+export async function listPosts(section: Section): Promise<Post[]> {
   const { files } = await readFolder(folderOf(section));
   return files
     .map(({ name, version, text }) => ({
-      section,
       id: idOf(name),
       version,
       fields: fromFile(section, idOf(name), text).fields,
     }))
     .sort((a, b) => b.fields.date.localeCompare(a.fields.date));
 }
-
-export const listPosts = async () =>
-  (await Promise.all(sections.map(listSection))).flat();
 
 /** 空いている URL の名前。書いた人が決めたものは、勝手に変えない */
 function newId({ files }: Snapshot, { slug }: Fields, date: string) {

@@ -29,10 +29,10 @@ const send = async (
   });
   return { status: response.status(), ...(await response.json()) };
 };
-const list = async (request: APIRequestContext) =>
-  (await request.get('/api/posts')).json();
-const find = async (request: APIRequestContext, id: string) =>
-  (await list(request)).find((post: { id: string }) => post.id === id);
+const list = async (request: APIRequestContext, section = 'blog') =>
+  (await request.get(`/api/posts?section=${section}`)).json();
+const find = async (request: APIRequestContext, id: string, section?: string) =>
+  (await list(request, section)).find((post: { id: string }) => post.id === id);
 const progress = async (request: APIRequestContext, commit: string) =>
   (await (await request.get(`/api/posts/progress?commit=${commit}`)).json())
     .progress;
@@ -56,7 +56,7 @@ test('ログインしていない人と、別の人は、読むことも書く�
     if (id) await giveSession(page, id);
     const { request } = page;
     const answers = [
-      await request.get('/api/posts'),
+      await request.get('/api/posts?section=blog'),
       await request.get(`/api/posts/progress?commit=${'0'.repeat(40)}`),
       await request.post('/api/posts', {
         data: { section: 'blog', fields: post() },
@@ -123,6 +123,9 @@ test.describe('ログインした本人', () => {
         refusal: 'invalid',
       });
     }
+    for (const query of ['', '?section=photo', '?section=../config']) {
+      expect((await request.get(`/api/posts${query}`)).status()).toBe(400);
+    }
     // 画像のファイルはまだ送れないので、出すとサイトを作れなくなる
     expect(
       await send(request, 'POST', { fields: post({ body: '![傘](./a.jpg)' }) }),
@@ -131,7 +134,8 @@ test.describe('ログインした本人', () => {
       status: 400,
       refusal: 'invalid',
     });
-    expect(await list(request)).toHaveLength(2);
+    expect(await list(request)).toHaveLength(1);
+    expect(await list(request, 'favorites')).toHaveLength(1);
   });
 
   test('記事を出し、直し、消せる', async ({ page }) => {
@@ -249,11 +253,10 @@ test.describe('ログインした本人', () => {
     const sent = await send(request, 'POST', { section, fields: written });
     expect(sent).toMatchObject({ status: 200, id: '2027-01-02' });
     expect((await finish(request, sent.commit)).at(-1)).toBe('live');
-    const made = await find(request, sent.id);
-    expect(made).toMatchObject({
-      section,
-      fields: { ...written, slug: sent.id },
-    });
+    const made = await find(request, sent.id, section);
+    expect(made.fields).toEqual({ ...written, slug: sent.id });
+    // 記事の一覧には出ない
+    expect(await find(request, sent.id)).toBeUndefined();
     expect(
       await send(request, 'POST', { section, fields: written }),
     ).toMatchObject({ id: sent.id, commit: sent.commit });
@@ -269,7 +272,7 @@ test.describe('ログインした本人', () => {
     const base = { id, version };
     const edit = await send(request, 'POST', { section, fields, base });
     await finish(request, edit.commit);
-    const edited = await find(request, id);
+    const edited = await find(request, id, section);
     expect(edited.fields).toEqual(fields);
 
     const gone = await send(request, 'DELETE', {
@@ -277,7 +280,7 @@ test.describe('ログインした本人', () => {
       base: { id, version: edited.version },
     });
     expect((await finish(request, gone.commit)).at(-1)).toBe('live');
-    expect(await find(request, id)).toBeUndefined();
+    expect(await find(request, id, section)).toBeUndefined();
   });
 
   test('いまあるお気に入りは、開いて出し直しても中身が変わらない', async ({
@@ -285,7 +288,7 @@ test.describe('ログインした本人', () => {
   }) => {
     const { request } = page;
     const section = 'favorites';
-    const { id, version, fields } = await find(request, 'umbrella');
+    const { id, version, fields } = await find(request, 'umbrella', section);
     expect(fields).toMatchObject({
       body: 'たたむと、ぬれた面が内側になります。\n電車でも、となりの人をぬらしません。',
       description: '',
@@ -295,7 +298,7 @@ test.describe('ログインした本人', () => {
     const base = { id, version };
     const sent = await send(request, 'POST', { section, fields, base });
     await finish(request, sent.commit);
-    expect((await find(request, id)).fields).toEqual(fields);
+    expect((await find(request, id, section)).fields).toEqual(fields);
   });
 
   test('「とくに好きなもの」は、4つまでしか選べない', async ({ page }) => {
@@ -316,7 +319,7 @@ test.describe('ログインした本人', () => {
 
     const plain = await send(request, 'POST', favorite('fifth', false));
     await finish(request, plain.commit);
-    const { id, version, fields } = await find(request, 'fifth');
+    const { id, version, fields } = await find(request, 'fifth', section);
     const base = { id, version };
     expect(
       await send(request, 'POST', {
@@ -327,7 +330,7 @@ test.describe('ログインした本人', () => {
     ).toEqual(refused);
 
     // もう選んであるものは、4つあっても直せる
-    const fourth = await find(request, 'fourth');
+    const fourth = await find(request, 'fourth', section);
     const edit = await send(request, 'POST', {
       section,
       base: { id: fourth.id, version: fourth.version },
@@ -353,9 +356,8 @@ test.describe('ログインした本人', () => {
   test('画面から書いて公開すると、サイトに出たことが分かる', async ({
     page,
   }) => {
-    await page.goto('/write/');
-    await page.getByRole('button', { name: '新しく書く' }).click();
-    await page.getByRole('button', { name: '記事', exact: true }).click();
+    await page.goto('/write/blog/');
+    await page.getByRole('button', { name: '新しい記事' }).click();
     await page.getByLabel('題名').fill('画面から');
     await page.getByLabel('本文').fill('本文です。');
     await page.getByRole('button', { name: '公開する' }).click();
@@ -369,7 +371,7 @@ test.describe('ログインした本人', () => {
         timeout: 500,
       });
     }).toPass();
-    await expect(page.locator('#blog')).toContainText('画面から');
+    await expect(page.locator('#posts')).toContainText('画面から');
     await expect(page.locator('#drafts')).toBeHidden();
   });
 });

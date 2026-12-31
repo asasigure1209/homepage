@@ -39,7 +39,6 @@ export interface Version {
 }
 
 export interface Post extends Version {
-  section: Section;
   fields: Fields;
 }
 

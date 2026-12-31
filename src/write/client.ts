@@ -46,7 +46,8 @@ function parse<T>(text: string): T {
 const answer = async <T>(...asked: Parameters<typeof ask>): Promise<T> =>
   parse(await ask(...asked));
 
-export const fetchPosts = () => answer<Post[]>('/api/posts');
+export const fetchPosts = (section: Section) =>
+  answer<Post[]>(`/api/posts?section=${section}`);
 
 export const publish = (section: Section, fields: Fields, base?: Version) =>
   answer<Sent>('/api/posts', 'POST', { section, fields, base });

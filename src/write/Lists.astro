@@ -2,23 +2,20 @@
 // 下書きと、公開したものの一覧。中身は lists.ts が入れる
 import { Button } from '../sigureni';
 import '../sigureni/form.css';
-import { sectionNames, sections } from './post';
+import { sectionNames, type Section } from './post';
+
+interface Props {
+  section: Section;
+}
+
+const name = sectionNames[Astro.props.section];
 ---
 
 <div class="lists">
   <div class="sig-notice" id="news" role="status" hidden></div>
-  <div class="new">
-    <Button variant="primary" popoverTarget="new-menu">
-      新しく書く
-    </Button>
-    <div class="sig-menu" id="new-menu" popover>
-      {sections.map((section) => (
-        <button type="button" class="sig-menu__item body" id={`new-${section}`}>
-          {sectionNames[section]}
-        </button>
-      ))}
-    </div>
-  </div>
+  <Button variant="primary" id="new">
+    新しい{name}
+  </Button>
   <section hidden>
     <h2 class="heading">公開の途中</h2>
     <ul role="list" id="sent"></ul>
@@ -28,15 +25,11 @@ import { sectionNames, sections } from './post';
     <ul role="list" id="drafts"></ul>
   </section>
   <section>
-    <h2 class="heading">公開した記事</h2>
+    <h2 class="heading">公開した{name}</h2>
     <p class="body sig-soft" id="posts-state" role="status">
       読み込んでいます
     </p>
-    <ul role="list" id="blog"></ul>
-  </section>
-  <section hidden>
-    <h2 class="heading">公開したお気に入り</h2>
-    <ul role="list" id="favorites"></ul>
+    <ul role="list" id="posts"></ul>
   </section>
 </div>
 
@@ -45,14 +38,6 @@ import { sectionNames, sections } from './post';
     display: grid;
     gap: var(--space-40);
     margin-bottom: var(--space-64);
-  }
-  .new {
-    anchor-name: --new;
-  }
-  #new-menu {
-    position-anchor: --new;
-    right: auto;
-    left: anchor(left);
   }
   .lists section {
     display: grid;

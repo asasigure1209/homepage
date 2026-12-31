@@ -14,6 +14,17 @@ test('書く画面は、どこにも控えを残さず、検索結果にも載�
   );
 });
 
+test('種類ごとの書く画面は、ログインしていなければ、入り口に送る', async ({
+  request,
+}) => {
+  for (const path of ['/write/blog/', '/write/favorites/']) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(302);
+    expect(response.headers().location, path).toBe('/write/');
+    expect(await response.text(), path).not.toContain('<textarea');
+  }
+});
+
 test('画像を縮め直す入り口は、閉じている', async ({ page, request }) => {
   await page.goto('/photo/');
   const src = await page.locator('main img').first().getAttribute('src');

@@ -11,7 +11,9 @@ import { expect, hasFavorites, hasPosts, test } from './test';
 
 // 書く画面の動き。GitHub の代わりに、決めた返事を返す
 
-const published: Post = {
+type Listed = Post & { section: Section };
+
+const published: Listed = {
   section: 'blog',
   id: 'rain',
   version: 'v1',
@@ -25,7 +27,7 @@ const published: Post = {
   },
 };
 
-const favorite: Post = {
+const favorite: Listed = {
   section: 'favorites',
   // 記事と同じ名前でも、別のもの
   id: 'rain',
@@ -52,7 +54,11 @@ interface Asked {
 }
 
 /** 書く画面を開く。サーバーに頼んだことは asked に入る */
-async function open(page: Page, { hash = '', posts = [published] } = {}) {
+async function open(
+  page: Page,
+  path = '/write/blog/',
+  posts = [published, favorite],
+) {
   const asked: Asked[] = [];
   const server = {
     posts,
@@ -63,9 +69,13 @@ async function open(page: Page, { hash = '', posts = [published] } = {}) {
     wait: Promise.resolve(),
   };
   await giveSession(page);
-  await page.context().route('**/api/posts', async (route) => {
+  await page.context().route(/\/api\/posts(\?|$)/, async (route) => {
     const method = route.request().method();
-    if (method === 'GET') return route.fulfill({ json: server.posts });
+    if (method === 'GET') {
+      const asks = new URL(route.request().url()).searchParams.get('section');
+      const json = server.posts.filter(({ section }) => section === asks);
+      return route.fulfill({ json });
+    }
     asked.push({ method, body: route.request().postDataJSON() });
     await server.wait;
     if (server.refusal) {
@@ -81,7 +91,7 @@ async function open(page: Page, { hash = '', posts = [published] } = {}) {
         ? route.fulfill({ json: { progress: server.progress } })
         : route.fulfill({ status: 502, body: '' }),
     );
-  await page.goto(`/write/${hash}`);
+  await page.goto(path);
   return server;
 }
 
@@ -90,11 +100,7 @@ const body = (page: Page) => page.getByLabel('本文');
 const look = (page: Page) => page.frameLocator('#preview').locator('article');
 const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).click();
-/** 新しい記事か、お気に入りを書き始める */
-const startNew = async (page: Page, name = '記事') => {
-  await press(page, '新しく書く');
-  await press(page, name);
-};
+const startNew = (page: Page) => press(page, '新しい記事');
 const more = async (page: Page, name: string) => {
   await press(page, 'そのほかの操作');
   await press(page, name);
@@ -142,17 +148,49 @@ test('書いたものは端末に残り、開き直しても続きから書け�
   await more(page, '下書きを捨てる');
   await fits(page);
   await press(page, '捨てる');
-  await expect(page.getByRole('button', { name: '新しく書く' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新しい記事' })).toBeVisible();
   await expect(draft).toBeHidden();
   await page.reload();
   await expect(draft).toBeHidden();
 });
 
-test('お気に入りを、絵を選んで公開できる', async ({ page }) => {
-  const server = await open(page, { posts: [published, favorite] });
-  await press(page, '新しく書く');
+test('入り口から、記事とお気に入りの画面に分かれ、互いに混ざらない', async ({
+  page,
+}) => {
+  await open(page, '/write/');
+  const toBlog = page.getByRole('link', { name: '記事' });
+  const toFavorites = page.getByRole('link', { name: 'お気に入り' });
+  await expect(toFavorites).toContainText('新しく書く、直す');
   await fits(page);
-  await press(page, 'お気に入り');
+
+  await toFavorites.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'お気に入り',
+  );
+  await expect(page.locator('#posts')).toContainText('長ぐつ');
+  await expect(page.locator('#posts').getByRole('link')).toHaveCount(1);
+  await page.locator('#posts').getByRole('link').click();
+  await page.getByLabel('好きな理由').fill('直しかけです。');
+  await press(page, '戻る');
+  await fits(page);
+
+  // 記事の画面には、お気に入りの直しかけも、公開したものも出ない。
+  // URL の名前が同じ記事は、隠れずに、記事の中身で開く
+  await page.getByRole('link', { name: '書く画面の入り口に戻る' }).click();
+  await expect(toFavorites).toContainText('下書き 1件');
+  await expect(toBlog).toContainText('新しく書く、直す');
+  await toBlog.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('記事');
+  await expect(page.locator('#posts').getByRole('link')).toHaveCount(1);
+  await expect(page.locator('#drafts')).toBeHidden();
+  await page.locator('#posts').getByRole('link', { name: '雨の話' }).click();
+  await expect(body(page)).toHaveValue('雨が降りました。');
+});
+
+test('お気に入りを、絵を選んで公開できる', async ({ page }) => {
+  const server = await open(page, '/write/favorites/');
+  await fits(page);
+  await press(page, '新しいお気に入り');
   await expect(title(page)).toBeFocused();
   await expect(page.getByRole('toolbar')).toBeHidden();
   await title(page).fill('赤い傘');
@@ -201,9 +239,6 @@ test('お気に入りを、絵を選んで公開できる', async ({ page }) => 
       },
     },
   ]);
-  // 同じ名前の、記事のほうは隠れない
-  await expect(page.locator('#blog')).toContainText('雨の話');
-
   server.progress = 'live';
   await page.reload();
   await expect(
@@ -212,8 +247,8 @@ test('お気に入りを、絵を選んで公開できる', async ({ page }) => 
 });
 
 test('公開したお気に入りを、直して消せる', async ({ page }) => {
-  const server = await open(page, { posts: [published, favorite] });
-  const row = page.locator('#favorites').getByRole('link', { name: '長ぐつ' });
+  const server = await open(page, '/write/favorites/');
+  const row = page.locator('#posts').getByRole('link', { name: '長ぐつ' });
   await expect(row).toContainText('水たまりに入れます。');
   await expect(row).not.toContainText('かかと');
   await row.click();
@@ -228,11 +263,6 @@ test('公開したお気に入りを、直して消せる', async ({ page }) => 
   await expect(page.locator('#drafts')).toContainText(
     '公開したお気に入りの直しかけ',
   );
-  // 同じ名前の記事を開いても、直しかけのお気に入りは出ない
-  await page.locator('#blog').getByRole('link', { name: '雨の話' }).click();
-  await expect(body(page)).toHaveValue('雨が降りました。');
-  await press(page, '戻る');
-
   await page.locator('#drafts').getByRole('link').click();
   await more(page, 'お気に入りを削除する');
   await press(page, '削除する');
@@ -246,10 +276,7 @@ test('公開したお気に入りを、直して消せる', async ({ page }) => 
 });
 
 test('好きな理由が長すぎるときは、切らずに知らせる', async ({ page }) => {
-  const server = await open(page, {
-    hash: '#favorites-rain',
-    posts: [favorite],
-  });
+  const server = await open(page, '/write/favorites/#post-rain');
   const reason = page.getByLabel('好きな理由');
   await reason.fill('あ'.repeat(1001));
   await toLook(page);
@@ -267,7 +294,7 @@ test('お気に入りの原稿は、改行のある、そのままの文でコ�
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await open(page, { hash: '#favorites-rain', posts: [favorite] });
+  await open(page, '/write/favorites/#post-rain');
   await more(page, '原稿をコピー');
   await expect(page.getByText('原稿をコピーしました')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
@@ -276,19 +303,19 @@ test('お気に入りの原稿は、改行のある、そのままの文でコ�
 });
 
 test('「とくに好きなもの」が4つあると、もう選べない', async ({ page }) => {
-  const plain = (id: string, best: boolean): Post => ({
+  const plain = (id: string, best: boolean): Listed => ({
     ...favorite,
     id,
     fields: { ...favorite.fields, title: id, best },
   });
   const posts = ['a', 'b', 'c', 'd'].map((id) => plain(id, true));
-  await open(page, { posts: [...posts, plain('e', false)] });
+  await open(page, '/write/favorites/', [...posts, plain('e', false)]);
   const best = page.getByLabel('とくに好きなもの');
   for (const [name, usable] of [
     ['e', false],
     ['a', true],
   ] as const) {
-    await page.locator('#favorites').getByRole('link', { name }).click();
+    await page.locator('#posts').getByRole('link', { name }).click();
     await toLook(page);
     await press(page, 'お気に入りの設定');
     await expect(best).toBeEnabled({ enabled: usable });
@@ -322,7 +349,7 @@ test('何も書かずに戻ると、下書きは増えない', async ({ page }) 
   await title(page).fill('a');
   await title(page).fill('');
   await press(page, '戻る');
-  await expect(page.locator('#blog')).toContainText('雨の話');
+  await expect(page.locator('#posts')).toContainText('雨の話');
   await expect(page.locator('#drafts')).toBeHidden();
 });
 
@@ -421,7 +448,7 @@ test('題名や本文がないと、公開しない', async ({ page }) => {
 test('公開できなかったら下書きに戻り、書いたものは消えない', async ({
   page,
 }) => {
-  const server = await open(page, { hash: '#blog-rain' });
+  const server = await open(page, '/write/blog/#post-rain');
   await body(page).fill('書き直しました。');
   await toLook(page);
 
@@ -450,7 +477,7 @@ function hold(server: { wait: Promise<void> }) {
 test('送っている間は書き足せず、返事の前に閉じても、勝手に送り直さない', async ({
   page,
 }) => {
-  const server = await open(page, { hash: '#blog-rain' });
+  const server = await open(page, '/write/blog/#post-rain');
   await body(page).fill('書き直しました。');
   await toLook(page);
   hold(server);
@@ -472,17 +499,18 @@ test('送っている間は書き足せず、返事の前に閉じても、勝�
 });
 
 test('返事の途中で切れたら、書いたものを残して知らせる', async ({ page }) => {
-  await open(page, { hash: '#blog-rain' });
+  await open(page, '/write/blog/#post-rain');
   await body(page).fill('書き直しました。');
   await toLook(page);
-  await page.route('**/api/posts', (route) =>
+  await page.route(/\/api\/posts(\?|$)/, (route) =>
     route.fulfill({ body: '{"id":"ra', contentType: 'application/json' }),
   );
   await press(page, '変更を公開する');
   await expect(page.getByRole('alert')).toContainText('返事が届きませんでした');
   await toWrite(page);
   await body(page).fill('出すつもりのない文。');
-  await page.goto('/write/');
+  await press(page, '戻る');
+  await page.reload();
   await expect(page.locator('#sent')).toBeHidden();
   await expect(page.locator('#drafts')).toContainText('出すつもりのない文');
 });
@@ -512,7 +540,7 @@ test('送っている間に一覧に戻っても、公開できなかったこ�
 test('別の所で変わっていたら、取り消して開くと新しいほうが出る', async ({
   page,
 }) => {
-  const server = await open(page, { hash: '#blog-rain' });
+  const server = await open(page, '/write/blog/#post-rain');
   await body(page).fill('古い画面で直した。');
   await toLook(page);
   const { fields } = published;
@@ -529,12 +557,12 @@ test('別の所で変わっていたら、取り消して開くと新しいほ�
   await toWrite(page);
   await more(page, '変更を取り消す');
   await press(page, '取り消す');
-  await page.locator('#blog').getByRole('link', { name: '雨の話' }).click();
+  await page.locator('#posts').getByRole('link', { name: '雨の話' }).click();
   await expect(body(page)).toHaveValue('新しい本文。');
 });
 
 test('公開の進みを聞けないだけなら、下書きに戻さない', async ({ page }) => {
-  const server = await open(page, { hash: '#blog-rain' });
+  const server = await open(page, '/write/blog/#post-rain');
   await body(page).fill('書き直しました。');
   await toLook(page);
   await press(page, '変更を公開する');
@@ -558,7 +586,7 @@ test('公開の進みを聞けないだけなら、下書きに戻さない', as
 test('ほかのタブで書き直し始めた下書きを、前の中身に戻さない', async ({
   page,
 }) => {
-  const server = await open(page, { hash: '#blog-rain' });
+  const server = await open(page, '/write/blog/#post-rain');
   await body(page).fill('書き直しました。');
   await toLook(page);
   await press(page, '変更を公開する');
@@ -577,7 +605,7 @@ test('ほかのタブで書き直し始めた下書きを、前の中身に戻�
 
   server.progress = 'failed';
   const other = await page.context().newPage();
-  await other.goto('/write/');
+  await other.goto('/write/blog/');
   await other.locator('#drafts').getByRole('link').click();
   await body(other).fill('さらに書き足しました。');
   const answered = page.waitForResponse('**/api/posts/progress?*');
@@ -589,7 +617,7 @@ test('ほかのタブで書き直し始めた下書きを、前の中身に戻�
 });
 
 test('公開した記事を直しかけても、取り消せば元のまま', async ({ page }) => {
-  await open(page, { hash: '#blog-rain' });
+  await open(page, '/write/blog/#post-rain');
   await expect(title(page)).toHaveValue('雨の話');
   await press(page, 'そのほかの操作');
   await expect(
@@ -606,17 +634,17 @@ test('公開した記事を直しかけても、取り消せば元のまま', as
   await toWrite(page);
   await press(page, '戻る');
   await expect(page.locator('#drafts')).toContainText('公開した記事の直しかけ');
-  await expect(page.locator('#blog').getByRole('link')).toHaveCount(0);
+  await expect(page.locator('#posts').getByRole('link')).toHaveCount(0);
 
   await page.locator('#drafts').getByRole('link').click();
   await more(page, '変更を取り消す');
   await press(page, '取り消す');
-  await page.locator('#blog').getByRole('link', { name: '雨の話' }).click();
+  await page.locator('#posts').getByRole('link', { name: '雨の話' }).click();
   await expect(title(page)).toHaveValue('雨の話');
 });
 
 test('公開した記事は、1回確かめてから削除する', async ({ page }) => {
-  const server = await open(page, { hash: '#blog-rain' });
+  const server = await open(page, '/write/blog/#post-rain');
   await more(page, '記事を削除する');
   await press(page, 'やめる');
   expect(server.asked).toEqual([]);
@@ -652,11 +680,13 @@ test('書いている間にログインが切れても、書いたものは残�
     page.getByRole('button', { name: 'GitHubでログイン' }),
   ).toBeVisible();
 
+  // ログインしていなければ、入り口に戻る
   await page.context().clearCookies();
-  await page.goto('/write/');
+  await page.goto('/write/blog/');
+  await expect(page).toHaveURL(/\/write\/(#.*)?$/);
   await expect(page.getByText('傘の話')).toBeHidden();
   await giveSession(page);
-  await page.goto('/write/');
+  await page.goto('/write/blog/');
   await expect(page.locator('#drafts')).toContainText('傘の話');
 });
 
@@ -678,7 +708,7 @@ for (const [section, list, exists] of [
     await open(page);
     await page.goto(address);
     const id = new URL(address).pathname.split('/')[2];
-    await expect(edit).toHaveAttribute('href', `/write/#${section}-${id}`);
+    await expect(edit).toHaveAttribute('href', `/write/${section}/#post-${id}`);
 
     await page.goto('/write/');
     await press(page, 'ログアウト');
@@ -736,7 +766,7 @@ test('広い画面では、幅いっぱいに使い、どのボタンも見切�
   page,
 }) => {
   test.skip(!isWide(page));
-  await open(page, { hash: '#blog-rain' });
+  await open(page, '/write/blog/#post-rain');
   for (const width of [900, 1280, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.locator('#desk').boundingBox()).toMatchObject({

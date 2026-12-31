@@ -1,12 +1,10 @@
 ---
-import PageHead from '../components/PageHead.astro';
-// Site.astro は記事をすべて読む。サーバーに載せないよう、ここでは使わない
-import Base from '../layouts/Base.astro';
+import Cover from '../art/Cover.astro';
+import { config, isOwner, keepPrivate } from '../server/auth';
+import { Button, List, ListItem } from '../sigureni';
 import Forget from '../write/Forget.astro';
-import Desk from '../write/Desk.astro';
-import Lists from '../write/Lists.astro';
-import { config, isOwner } from '../server/auth';
-import { Button, Nav, ThemeSwitch } from '../sigureni';
+import Frame from '../write/Frame.astro';
+import { sectionNames } from '../write/post';
 
 export const prerender = false;
 
@@ -23,56 +21,65 @@ const message =
 const description = !config
   ? '書く画面は、まだ準備中です。'
   : signedIn
-    ? '下書きは、この端末の中にだけ残ります。長く開かないと、消えることがあります。'
+    ? '何を書くかを選びます。'
     : 'このサイトの持ち主だけが使う画面です。';
 
-const { headers } = Astro.response;
-headers.set('cache-control', 'private, no-store');
-// ほかのサイトの中に埋め込んで、ボタンを押させることはできない
-headers.set('content-security-policy', "frame-ancestors 'none'");
+keepPrivate(Astro.response.headers);
 ---
 
-<Base title="書く | asasigure" description="持ち主だけが使う画面です。" hidden>
-  <div class="page">
-    <Nav name="asasigure" href="/">
-      <img slot="logo" src="/icon.png" width="32" height="32" alt="" />
-      <ThemeSwitch iconOnly />
-    </Nav>
-    <main>
-      <PageHead title="書く" description={description} />
-      {message && (
-        <p class="message body" role="alert">
-          {message}
-        </p>
-      )}
-      {signedIn && <Lists />}
-      {config &&
-        (signedIn ? (
-          <form method="post" action="/api/auth/logout">
-            <Button type="submit">ログアウト</Button>
-          </form>
-        ) : (
-          <form method="post" action="/api/auth/login">
-            <Button type="submit" variant="primary">
-              GitHubでログイン
-            </Button>
-          </form>
-        ))}
-    </main>
-  </div>
-  {signedIn ? <Desk /> : <Forget />}
-</Base>
+<Frame title="書く" description={description}>
+  {message && (
+    <p class="message body" role="alert">
+      {message}
+    </p>
+  )}
+  {signedIn ? (
+    <div class="rooms" id="rooms">
+      <List wide>
+        <ListItem
+          href="/write/blog/"
+          title={sectionNames.blog}
+          note="新しく書く、直す"
+        >
+          <Cover name="after-rain" />
+        </ListItem>
+        <ListItem
+          href="/write/favorites/"
+          title={sectionNames.favorites}
+          note="新しく書く、直す"
+        >
+          <Cover name="drink" />
+        </ListItem>
+      </List>
+      <form method="post" action="/api/auth/logout">
+        <Button type="submit">ログアウト</Button>
+      </form>
+    </div>
+  ) : (
+    <Forget />
+  )}
+  {config && !signedIn && (
+    <form method="post" action="/api/auth/login">
+      <Button type="submit" variant="primary">
+        GitHubでログイン
+      </Button>
+    </form>
+  )}
+</Frame>
+
+<script>
+  import '../write/rooms';
+</script>
 
 <style>
-  .page {
-    max-width: calc(var(--page-max) + var(--space-24) * 2);
-    margin: 0 auto;
-    padding: 0 var(--space-24) var(--space-64);
-  }
-  main .message {
+  .message {
     margin-bottom: var(--space-24);
     padding: var(--space-16);
     border-radius: var(--radius-m);
     background: var(--surface-tint);
+  }
+  .rooms {
+    display: grid;
+    gap: var(--space-40);
   }
 </style>

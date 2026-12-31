@@ -14,16 +14,9 @@ import {
 import { toFile } from './file';
 import { drawLists, loadPosts, posts } from './lists';
 import { problem, say } from './notice';
-import {
-  bodyMax,
-  isSection,
-  nameOf,
-  sectionNames,
-  sections,
-  today,
-  type Section,
-} from './post';
+import { bodyMax, nameOf, sectionNames, today } from './post';
 import { clearPreview, drawPreview, look } from './preview';
+import { section } from './section';
 import { closeSettings, openSettings } from './settings';
 import { body, fillPaper, title } from './writing';
 
@@ -37,7 +30,7 @@ const publishButton = find<HTMLButtonElement>('publish');
 
 publishButton.addEventListener('click', () => {
   if (!opened) return;
-  const { section, fields } = opened;
+  const { fields } = opened;
   const missing = [title, body].find((input) => !input.value.trim());
   if (missing) {
     look(false);
@@ -83,7 +76,7 @@ const act = (id: string, work: (draft: Draft) => unknown) =>
     if (opened) void work(opened);
   });
 
-act('copy', async ({ section, fields }) => {
+act('copy', async ({ fields }) => {
   try {
     await navigator.clipboard.writeText(
       // お気に入りのファイルは、改行が記号になっていて、貼り戻せない
@@ -102,7 +95,7 @@ act('discard', async (draft) => {
   const yes = draft.base
     ? await makeSure(
         '直した所を取り消しますか',
-        `公開している${sectionNames[draft.section]}は、そのまま残ります。`,
+        `公開している${sectionNames[section]}は、そのまま残ります。`,
         '取り消す',
       )
     : await makeSure(
@@ -136,30 +129,26 @@ more.addEventListener('beforetoggle', () => {
 
 /** URL の # のあとから、開く原稿を決める */
 function wanted(): Draft | undefined {
-  const [, type, id] = /^#([a-z]+)-([\w-]+)$/.exec(location.hash) ?? [];
+  const [, type, id] = /^#(draft|post)-([\w-]+)$/.exec(location.hash) ?? [];
   if (type === 'draft') {
     if (opened?.key === id) return opened;
     const draft = drafts.get(id);
     return draft?.sent ? undefined : draft;
   }
-  if (!isSection(type)) return;
-  const drafted = [...drafts.values()].find(
-    ({ section, base }) => section === type && base?.id === id,
-  );
+  if (type !== 'post') return;
+  const drafted = [...drafts.values()].find(({ base }) => base?.id === id);
   if (drafted) return drafted.sent ? undefined : drafted;
-  const post = posts?.find((post) => post.section === type && post.id === id);
+  const post = posts?.find((post) => post.id === id);
   return (
-    post && newDraft(type, post.fields, { id: post.id, version: post.version })
+    post &&
+    newDraft(section, post.fields, { id: post.id, version: post.version })
   );
 }
 
 function fillDesk() {
   if (!opened) return;
-  fillPaper(opened);
-  const name = sectionNames[opened.section];
+  fillPaper(opened.fields);
   publishButton.textContent = opened.base ? '変更を公開する' : '公開する';
-  find('settings').textContent = `${name}の設定`;
-  find('remove').textContent = `${name}を削除する`;
 }
 
 /** 何も書いていない新しい原稿は、残さない */
@@ -170,13 +159,7 @@ function leave({ key, base, fields }: Draft) {
 function route() {
   const next = wanted();
   // 開いている原稿を、書いたものごと作り直さない
-  if (
-    next?.base &&
-    next.base.id === opened?.base?.id &&
-    next.section === opened.section
-  ) {
-    return;
-  }
+  if (next?.base && next.base.id === opened?.base?.id) return;
   if (next && next === opened) return;
   const left = opened;
   if (left) leave(left);
@@ -200,23 +183,19 @@ function route() {
   drawPreview(0);
 }
 
-function start(section: Section) {
-  find('new-menu').hidePopover();
+find('new').addEventListener('click', () => {
   const draft = newDraft(section);
   drafts.set(draft.key, draft);
   location.hash = `draft-${draft.key}`;
   route();
   // 押した流れのまま移ると、スマホのキーボードも一緒に出る
   title.focus();
-}
-for (const section of sections) {
-  find(`new-${section}`).addEventListener('click', () => start(section));
-}
+});
 find('back').addEventListener('click', () => {
   location.hash = '';
 });
 addEventListener('hashchange', route);
-onDraftsChanged((key) => {
+onDraftsChanged(section, (key) => {
   if (!opened) {
     drawLists();
     // 別のタブで、公開が終わったかもしれない
@@ -247,7 +226,7 @@ if (window.visualViewport) {
 rememberDevice(true);
 // 端末が空きを作るときに、下書きを消さないように頼む
 void navigator.storage?.persist?.();
-loadDrafts();
+loadDrafts(section);
 route();
 void loadPosts().then(route);
 void follow();

@@ -37,6 +37,12 @@ export const config =
 
 type Config = NonNullable<typeof config>;
 
+/** 本人だけの画面は、どこにも控えを残さず、ほかのサイトの中に埋め込ませない */
+export function keepPrivate(headers: Headers) {
+  headers.set('cache-control', 'private, no-store');
+  headers.set('content-security-policy', "frame-ancestors 'none'");
+}
+
 export function isOwner(cookies: AstroCookies): boolean {
   if (!config) return false;
   const sealed = cookies.get(SESSION)?.value;

@@ -4,9 +4,23 @@ import Cover from '../art/Cover.astro';
 import { artLabels, artNames } from '../art/shapes';
 import { Button } from '../sigureni';
 import '../sigureni/form.css';
+import { sectionNames, type Section } from './post';
+
+interface Props {
+  section: Section;
+}
+
+const { section } = Astro.props;
+const isBlog = section === 'blog';
+const name = sectionNames[section];
+const offered = isBlog
+  ? // トップに大きく出しても合うものだけ
+    ['after-rain', 'puddle']
+  : // しぐれ煮の絵は、その記事のためのもの
+    artNames.filter((art) => art !== 'sigureni');
 ---
 
-<main class="desk" id="desk" hidden>
+<main class="desk" id="desk" data-section={section} hidden>
   <div class="bar">
     <Button variant="quiet" id="back">
       戻る
@@ -31,7 +45,9 @@ import '../sigureni/form.css';
         原稿をコピー
       </button>
       <button type="button" class="sig-menu__item body" id="discard"></button>
-      <button type="button" class="sig-menu__item body" id="remove"></button>
+      <button type="button" class="sig-menu__item body" id="remove">
+        {name}を削除する
+      </button>
     </div>
   </div>
 
@@ -53,8 +69,23 @@ import '../sigureni/form.css';
         autocomplete="off"
         enterkeyhint="next"
       />
-      <div class="tools" id="tools" role="toolbar" aria-label="書式"></div>
-      <textarea class="input" id="body" aria-label="本文"></textarea>
+      <div
+        class="tools"
+        id="tools"
+        role="toolbar"
+        aria-label="書式"
+        hidden={!isBlog}
+      ></div>
+      <textarea
+        class="input"
+        id="body"
+        aria-label={isBlog ? '本文' : '好きな理由'}
+        placeholder={
+          isBlog
+            ? 'ここに書く\n\n行の頭を「・」にすると箇条書き、「＃」と空白にすると見出しになります。'
+            : '好きな理由を書く\n\n一覧には、1行目だけが出ます。'
+        }
+      ></textarea>
     </div>
     <section class="looks" aria-label="見た目の確認">
       <div class="bar">
@@ -63,7 +94,7 @@ import '../sigureni/form.css';
             戻る
           </Button>
         </span>
-        <Button id="settings">記事の設定</Button>
+        <Button id="settings">{name}の設定</Button>
         <Button variant="primary" id="publish">
           公開する
         </Button>
@@ -79,7 +110,9 @@ import '../sigureni/form.css';
 
 <dialog class="sig-dialog" id="settings-dialog" aria-labelledby="settings-name">
   <form method="dialog">
-    <h2 class="title" id="settings-name"></h2>
+    <h2 class="title" id="settings-name">
+      {name}の設定
+    </h2>
     <div class="sig-field">
       <label class="body" for="kind">
         分類
@@ -98,7 +131,7 @@ import '../sigureni/form.css';
         aria-label="分類の候補"
       ></div>
     </div>
-    <div class="sig-field" data-only="blog">
+    <div class="sig-field" hidden={!isBlog}>
       <label class="body" for="description">
         一覧に出る説明文
       </label>
@@ -115,23 +148,26 @@ import '../sigureni/form.css';
     <fieldset class="sig-field" id="arts">
       <legend class="body">絵</legend>
       <div class="arts">
-        {artNames.map((name) => (
-          <label class="art caption">
-            <input type="radio" name="art" value={name} />
-            <Cover name={name} />
-            {artLabels[name]}
+        {artNames.map((art) => (
+          <label
+            class="art caption"
+            data-extra={offered.includes(art) ? undefined : ''}
+          >
+            <input type="radio" name="art" value={art} />
+            <Cover name={art} />
+            {artLabels[art]}
           </label>
         ))}
       </div>
     </fieldset>
-    <div class="sig-field" data-only="favorites">
+    <div class="sig-field" hidden={isBlog}>
       <label class="check body">
         <input type="checkbox" id="best" aria-describedby="best-note" />
         とくに好きなものにも出す
       </label>
       <p class="caption sig-muted" id="best-note"></p>
     </div>
-    <div class="sig-field" data-only="blog" data-new>
+    <div class="sig-field" hidden={!isBlog} data-new={isBlog ? '' : undefined}>
       <label class="body" for="date">
         日付
       </label>

@@ -4,7 +4,11 @@ import { isPublishable, isSection, isVersion } from '../../../write/post';
 
 export const prerender = false;
 
-export const GET = forOwner(listPosts);
+export const GET = forOwner(async ({ url }) => {
+  const section = url.searchParams.get('section');
+  if (!isSection(section)) throw new Refused('invalid');
+  return listPosts(section);
+});
 
 export const POST = forOwner(async (context) => {
   const { section, fields, base } = await readBody(context);

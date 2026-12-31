@@ -10,7 +10,7 @@ interface Props {
 const { section, id } = Astro.props;
 ---
 
-<div class="actions" data-edit={`${section}-${id}`}>
+<div class="actions" data-edit={`/write/${section}/#post-${id}`}>
   <slot />
 </div>
 
@@ -22,7 +22,7 @@ const { section, id } = Astro.props;
   if (actions && isOwnersDevice()) {
     const link = document.createElement('a');
     link.className = 'sig-button label';
-    link.href = `/write/#${actions.dataset.edit}`;
+    link.href = actions.dataset.edit!;
     link.textContent = '編集する';
     actions.append(link);
   }
