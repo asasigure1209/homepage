@@ -1,12 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { seal, unseal } from '../src/server/seal';
+import { unseal } from '../src/server/seal';
 import { keys } from './keys';
+import { DAY, giveSession, OWNER, SESSION } from './session';
 import { expect, test } from './test';
-
-const OWNER = 31458031;
-const SESSION = '__Host-session';
-const DAY = 24 * 60 * 60;
 
 const signInButton = (page: Page) =>
   page.getByRole('button', { name: 'GitHubでログイン' });
@@ -174,15 +171,7 @@ test('入れない: Cookie を書き換えた人と、ログインの途中の C
 test('入れない: 期限が切れた Cookie と、別の人の Cookie', async ({ page }) => {
   await page.goto('/write/');
   const open = async (id: number, seconds: number) => {
-    await page.context().addCookies([
-      {
-        name: SESSION,
-        value: seal(id, seconds, 'session', keys.SESSION_SECRET),
-        domain: 'localhost',
-        path: '/',
-        secure: true,
-      },
-    ]);
+    await giveSession(page, id, seconds);
     await page.reload();
   };
   await open(OWNER, DAY);

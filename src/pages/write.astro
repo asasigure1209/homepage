@@ -2,6 +2,9 @@
 import PageHead from '../components/PageHead.astro';
 // Site.astro は記事をすべて読む。サーバーに載せないよう、ここでは使わない
 import Base from '../layouts/Base.astro';
+import Forget from '../write/Forget.astro';
+import Desk from '../write/Desk.astro';
+import Lists from '../write/Lists.astro';
 import { config, isOwner } from '../server/auth';
 import { Button, Nav, ThemeSwitch } from '../sigureni';
 
@@ -20,7 +23,7 @@ const message =
 const description = !config
   ? '書く画面は、まだ準備中です。'
   : signedIn
-    ? 'ログインしています。記事を書く機能は、これから作ります。'
+    ? '下書きは、この端末の中にだけ残ります。長く開かないと、消えることがあります。'
     : 'このサイトの持ち主だけが使う画面です。';
 
 const { headers } = Astro.response;
@@ -42,6 +45,7 @@ headers.set('content-security-policy', "frame-ancestors 'none'");
           {message}
         </p>
       )}
+      {signedIn && <Lists />}
       {config &&
         (signedIn ? (
           <form method="post" action="/api/auth/logout">
@@ -56,6 +60,7 @@ headers.set('content-security-policy', "frame-ancestors 'none'");
         ))}
     </main>
   </div>
+  {signedIn ? <Desk /> : <Forget />}
 </Base>
 
 <style>
@@ -63,9 +68,6 @@ headers.set('content-security-policy', "frame-ancestors 'none'");
     max-width: calc(var(--page-max) + var(--space-24) * 2);
     margin: 0 auto;
     padding: 0 var(--space-24) var(--space-64);
-  }
-  main :global(:is(h1, p)) {
-    margin: 0;
   }
   main .message {
     margin-bottom: var(--space-24);

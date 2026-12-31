@@ -1,0 +1,62 @@
+/* 入力するときの部品。使う画面だけで読み込む */
+.sig-field {
+  display: grid;
+  gap: var(--space-8);
+  max-width: var(--text-max);
+}
+.sig-field__input {
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--ink);
+}
+.sig-field__input::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+textarea.sig-field__input {
+  min-height: 112px;
+  resize: vertical;
+}
+:where(input, textarea, select):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.sig-notice {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border-radius: var(--radius-m);
+  background: var(--surface-tint);
+}
+.sig-notice--danger {
+  background: var(--danger-tint);
+}
+
+.sig-dialog {
+  width: calc(100% - var(--space-24) * 2);
+  max-width: 400px;
+  max-height: calc(100dvh - var(--space-24) * 2);
+  padding: var(--space-32);
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-overlay);
+}
+.sig-dialog::backdrop {
+  background: var(--scrim);
+}
+.sig-dialog[open] {
+  animation: sig-enter var(--duration-base) var(--ease-calm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sig-dialog[open] {
+    animation: none;
+  }
+}

@@ -47,6 +47,9 @@ const url = new URL(Astro.url.pathname, Astro.site);
 </html>
 
 <style is:global>
+  :where(p, h1, h2, h3, figure) {
+    margin: 0;
+  }
   /* 中身の短いページでも、スクロールバーの分をあけておく。ページを移ったとき、横にずれない */
   html {
     scrollbar-gutter: stable;

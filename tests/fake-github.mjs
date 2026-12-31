@@ -1,6 +1,7 @@
 // 検査用の GitHub。サーバーの処理が GitHub に聞くところを、代わりに答える。
 // 「この人としてログインしますか」の画面の代わりは login.spec.ts にある
 import { createHash } from 'node:crypto';
+import { answerForRepository } from './fake-repository.mjs';
 
 const { GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET } = process.env;
 const realFetch = globalThis.fetch;
@@ -38,6 +39,9 @@ globalThis.fetch = async (input, init) => {
     if (id === '500') return new Response(null, { status: 500 });
     return Response.json({ id: Number(id) });
   }
+
+  const { host, pathname } = new URL(input);
+  if (host === 'api.github.com') return answerForRepository(pathname, init);
 
   return realFetch(input, init);
 };

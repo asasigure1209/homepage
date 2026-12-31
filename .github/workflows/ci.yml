@@ -57,3 +57,22 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
+
+  # 書く画面から出した記事（post/ のブランチ）を、検査が通ったら main に入れる。
+  # どちらでもブランチは消す。残っている間は、書く画面が「検査中」とみなす
+  publish-post:
+    needs: check
+    if: always() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/post/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REFS: repos/${{ github.repository }}/git/refs
+    steps:
+      # 検査の間に main が進んでいたら、上書きせずに失敗する
+      - if: needs.check.result == 'success'
+        run: gh api -X PATCH "$REFS/heads/main" -f sha="$GITHUB_SHA" -F force=false
+      - if: always()
+        run: gh api -X DELETE "$REFS/heads/$GITHUB_REF_NAME"

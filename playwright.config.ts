@@ -25,9 +25,27 @@ export default defineConfig({
     reuseExistingServer: false,
   },
   projects: [
-    { name: 'phone-light', use: { viewport: phone, colorScheme: 'light' } },
-    { name: 'phone-dark', use: { viewport: phone, colorScheme: 'dark' } },
-    { name: 'desktop-light', use: { viewport: desktop, colorScheme: 'light' } },
-    { name: 'desktop-dark', use: { viewport: desktop, colorScheme: 'dark' } },
+    // リポジトリの中身を書き換える検査。ほかと一緒には動かさず、順に1回だけ行う
+    { name: 'server', testMatch: 'posts.spec.ts', use: { viewport: desktop } },
+    {
+      name: 'phone-light',
+      testIgnore: 'posts.spec.ts',
+      use: { viewport: phone, colorScheme: 'light' },
+    },
+    {
+      name: 'phone-dark',
+      testIgnore: 'posts.spec.ts',
+      use: { viewport: phone, colorScheme: 'dark' },
+    },
+    {
+      name: 'desktop-light',
+      testIgnore: 'posts.spec.ts',
+      use: { viewport: desktop, colorScheme: 'light' },
+    },
+    {
+      name: 'desktop-dark',
+      testIgnore: 'posts.spec.ts',
+      use: { viewport: desktop, colorScheme: 'dark' },
+    },
   ],
 });

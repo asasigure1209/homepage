@@ -45,6 +45,8 @@ alt: 雲の切れ間から差す光と、静かな水面
 ---
 ```
 
+記事の本文では、改行がそのまま改行になります。
+
 写真の `date` は撮影日です。分からなければ、行ごと省けます。
 
 ほかに書ける項目は `src/content.config.ts` にあります。`sample: true` を付けたものは見本です。公開版には出ません。
@@ -57,13 +59,29 @@ alt: 雲の切れ間から差す光と、静かな水面
 
 ページは、ビルドのときに作った HTML をそのまま返します。サーバーで動くのは `export const prerender = false` を書いた所だけで、Vercel の関数になります。
 
-書く画面（`/write/`）は、GitHub でログインした持ち主だけが使えます。ログインには、次の環境変数が要ります。Vercel の Production にだけ置きます。そろっていなければ、ログインは出ません。
+### 書く画面
 
-| 名前                   | 中身                                                   |
-| ---------------------- | ------------------------------------------------------ |
-| `GITHUB_CLIENT_ID`     | GitHub App の Client ID                                |
-| `GITHUB_CLIENT_SECRET` | GitHub App の Client secret                            |
-| `SESSION_SECRET`       | Cookie に封をする合言葉。`openssl rand -hex 32` で作る |
+書く画面（`/write/`）は、GitHub でログインした持ち主だけが使えます。次の環境変数が要ります。Vercel の Production にだけ置きます。
+
+| 名前                   | 中身                                                          |
+| ---------------------- | ------------------------------------------------------------- |
+| `GITHUB_CLIENT_ID`     | GitHub App の Client ID                                       |
+| `GITHUB_CLIENT_SECRET` | GitHub App の Client secret                                   |
+| `SESSION_SECRET`       | Cookie に封をする合言葉。`openssl rand -hex 32` で作る        |
+| `GITHUB_PRIVATE_KEY`   | GitHub App の秘密鍵（.pem）。なければ、書けるが公開はできない |
+
+GitHub App は、このリポジトリだけに入れます。許可は Contents の読み書きだけです。
+
+記事は、次の順に公開されます。
+
+1. 下書きは、書いている端末の中（localStorage）にだけあります。
+2. 「公開する」を押すと、サーバーがコミットを1つ作り、`post/` で始まるブランチに置きます。
+3. CI の `check` が通ると、`publish-post` が main に入れて、ブランチを消します。落ちたときも、ブランチは消します。
+4. Vercel が main を公開します。書く画面は、それまで10秒ごとに様子を聞きます。
+
+記事の内容で公開が止まらないように、検査は `src/content/blog/` の書き方を調べません。サイトの中へのリンクが切れているときは止まります。
+
+書く画面からの書き込みをすぐに止めるには、GitHub App をリポジトリから外します。
 
 端末をなくしたときは、`SESSION_SECRET` を変えて、デプロイし直します。変えるだけでは効きません。デプロイが終わると、すべての端末がログアウトします。
 

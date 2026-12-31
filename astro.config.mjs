@@ -1,6 +1,7 @@
 import react from '@astrojs/react';
 import vercel from '@astrojs/vercel';
 import { defineConfig, envField } from 'astro/config';
+import { processor, shikiConfig } from './src/markdown';
 
 // 画像はビルドのときに縮めておく。見る人の求めで縮め直す入り口（/_image）は使わないので、
 // 本番では閉じる。npm run dev では、写真を出すのに使う
@@ -42,8 +43,9 @@ export default defineConfig({
       GITHUB_CLIENT_ID: secret(),
       GITHUB_CLIENT_SECRET: secret(),
       SESSION_SECRET: secret({ min: 32 }),
+      // 記事を保存する鍵。なければ、書く画面は開けても公開はできない
+      GITHUB_PRIVATE_KEY: secret(),
     },
   },
-  // コードの色を、明るさの切り替えに合わせる
-  markdown: { shikiConfig: { theme: 'css-variables' } },
+  markdown: { processor, shikiConfig },
 });

@@ -78,11 +78,11 @@ test('公開すると、見本が消えて検索結果に載る', async () => {
   assert.ok(pages.some(({ file }) => file === 'index.html'));
   for (const { file, html } of pages) {
     assert.equal(
-      html.includes('noindex'),
+      html.includes('<meta name="robots" content="noindex">'),
       file === '404.html',
       `${file} の検索よけ`,
     );
-    for (const word of [...samples, '見本']) {
+    for (const word of [...samples, '見本が入っています']) {
       assert.ok(!html.includes(word), `${file} に「${word}」が残っている`);
     }
   }

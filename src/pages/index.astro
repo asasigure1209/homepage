@@ -6,7 +6,8 @@ import Scene from '../art/Scene.astro';
 import SampleNote from '../components/SampleNote.astro';
 import Site from '../layouts/Site.astro';
 import { Button, Lead, List, ListItem } from '../sigureni';
-import { getSections, shortDate } from '../site';
+import { shortDate } from '../date';
+import { getSections } from '../site';
 
 const sections = await getSections();
 const updates = sections

@@ -1,0 +1,114 @@
+---
+import { Tag } from '../sigureni';
+import { fullDate } from '../date';
+
+interface Props {
+  title: string;
+  date: Date;
+  kind: string;
+  sample?: boolean;
+}
+
+const { title, date, kind, sample } = Astro.props;
+---
+
+<article class="reading">
+  <header>
+    <p class="meta caption sig-muted">
+      {fullDate(date)}
+      {sample && '・見本'}
+      {kind && <Tag>{kind}</Tag>}
+    </p>
+    <h1 class="page-title">{title}</h1>
+  </header>
+  <slot />
+</article>
+
+<style>
+  article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-24);
+    max-width: var(--article-max);
+    margin: var(--space-32) auto 0;
+    overflow-wrap: anywhere;
+  }
+  header {
+    display: grid;
+    gap: var(--space-12);
+    margin-bottom: var(--space-8);
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+  }
+  /* ここから下は、Markdown から作られる本文 */
+  article > :global(h2),
+  article > :global(h3) {
+    margin-top: var(--space-16);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.6;
+  }
+  article > :global(h3) {
+    margin-top: 0;
+    font-size: 15px;
+  }
+  article > :global(:is(ul, ol)) {
+    margin: 0;
+    padding-left: 1.4em;
+  }
+  article :global(li + li) {
+    margin-top: var(--space-4);
+  }
+  article > :global(blockquote) {
+    margin: 0;
+    padding: var(--space-16) var(--space-24);
+    border-radius: var(--radius-m);
+    background: var(--surface-tint);
+  }
+  article > :global(pre) {
+    --astro-code-foreground: var(--ink);
+    --astro-code-background: var(--surface-tint);
+    margin: 0;
+    padding: var(--space-16) var(--space-24);
+    border-radius: var(--radius-m);
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  article :global(:not(pre) > code) {
+    padding: 2px 6px;
+    border-radius: var(--radius-s);
+    background: var(--surface-tint);
+    font-size: 13px;
+  }
+  article > :global(:is(p, ul, ol, blockquote) a) {
+    color: inherit;
+    text-underline-offset: 5px;
+    text-decoration-thickness: 1px;
+  }
+  article :global(img) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--radius-l);
+  }
+  article > :global(figure > svg) {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border-radius: var(--radius-l);
+  }
+  article :global(figcaption) {
+    margin-top: var(--space-8);
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  @media (min-width: 720px) {
+    article {
+      margin-top: var(--space-64);
+    }
+  }
+</style>

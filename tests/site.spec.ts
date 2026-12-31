@@ -1,6 +1,7 @@
-import { expect, test } from './test';
+import { expect, hasPosts, test } from './test';
 
 test('入り口からブログの記事を開き、一覧に戻れる', async ({ page }) => {
+  test.skip(!hasPosts, '記事が1つもない');
   await page.goto('/');
   await page
     .getByRole('list', { name: 'サイトの入り口' })
@@ -49,8 +50,8 @@ test('広い画面では、行き先と明るさの切り替えが三本線な�
   await theme.click();
   await expect(theme).toBeChecked({ checked: !dark });
 
-  await links.getByRole('link', { name: 'ブログ' }).click();
-  await expect(page).toHaveURL('/blog/');
+  await links.getByRole('link', { name: '写真' }).click();
+  await expect(page).toHaveURL('/photo/');
 });
 
 test.describe('動きを減らす設定でないとき', () => {

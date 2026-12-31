@@ -59,7 +59,8 @@ test.describe('メニュー', () => {
     const button = page.getByRole('button', { name: 'メニュー', exact: true });
     const link = page
       .getByRole('navigation', { name: 'メニュー', exact: true })
-      .getByRole('link', { name: 'ブログ' });
+      .getByRole('link')
+      .first();
     await expect(link).toBeHidden();
 
     await button.click();

@@ -1,0 +1,364 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { emptyFields, type Fields, type Post } from '../src/write/post';
+import { giveSession } from './session';
+import { expect, hasPosts, test } from './test';
+
+// 書く画面の動き。GitHub の代わりに、決めた返事を返す
+
+const published: Post = {
+  id: 'rain',
+  version: 'v1',
+  fields: {
+    ...emptyFields,
+    title: '雨の話',
+    body: '雨が降りました。',
+    kind: '暮らし',
+    date: '2026-12-30',
+    slug: 'rain',
+  },
+};
+
+interface Asked {
+  method: string;
+  body: { fields: Fields; base?: { id: string; version: string } };
+}
+
+/** 書く画面を開く。サーバーに頼んだことは asked に入る */
+async function open(page: Page, { hash = '', posts = [published] } = {}) {
+  const asked: Asked[] = [];
+  const server = { posts, refusal: '', progress: 'checking', asked };
+  await giveSession(page);
+  await page.route('**/api/posts', (route) => {
+    const method = route.request().method();
+    if (method === 'GET') return route.fulfill({ json: server.posts });
+    asked.push({ method, body: route.request().postDataJSON() });
+    if (server.refusal) {
+      const status = server.refusal === 'signed-out' ? 401 : 409;
+      return route.fulfill({ status, json: { refusal: server.refusal } });
+    }
+    return route.fulfill({ json: { id: 'rain', commit: 'a'.repeat(40) } });
+  });
+  await page.route('**/api/posts/progress?*', (route) =>
+    route.fulfill({ json: { progress: server.progress } }),
+  );
+  await page.goto(`/write/${hash}`);
+  return server;
+}
+
+const title = (page: Page) => page.getByLabel('題名');
+const body = (page: Page) => page.getByLabel('本文');
+const look = (page: Page) => page.frameLocator('#preview').locator('article');
+const press = (page: Page, name: string) =>
+  page.getByRole('button', { name, exact: true }).click();
+const more = async (page: Page, name: string) => {
+  await press(page, 'そのほかの操作');
+  await press(page, name);
+};
+const isWide = (page: Page) => page.viewportSize()!.width >= 900;
+/** 狭い画面では、書く所と見た目の確認を切り替える */
+const toLook = (page: Page) =>
+  isWide(page) ? undefined : press(page, '見た目の確認');
+const toWrite = (page: Page) =>
+  isWide(page) ? undefined : press(page, '戻る');
+
+const fits = async (page: Page) => {
+  const over = await page.evaluate(
+    () => document.documentElement.scrollWidth - innerWidth,
+  );
+  expect(over).toBeLessThanOrEqual(0);
+  const axe = new AxeBuilder({ page }).exclude('#preview');
+  expect((await axe.analyze()).violations).toEqual([]);
+};
+
+test('書いたものは端末に残り、開き直しても続きから書ける', async ({ page }) => {
+  await open(page);
+  await fits(page);
+  await press(page, '新しく書く');
+  await expect(title(page)).toBeFocused();
+  await title(page).fill('傘の話');
+  await title(page).press('Enter');
+  await page.keyboard.type('・ひとつ');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('ふたつ');
+  await expect(body(page)).toHaveValue('- ひとつ\n- ふたつ');
+  await expect(page.getByText('保存しました')).toBeVisible();
+  await fits(page);
+
+  await page.reload();
+  await expect(body(page)).toHaveValue('- ひとつ\n- ふたつ');
+  await press(page, '戻る');
+  const draft = page.locator('#drafts').getByRole('link', { name: '傘の話' });
+  await draft.click();
+  await expect(title(page)).toHaveValue('傘の話');
+
+  await more(page, '下書きを捨てる');
+  await press(page, 'やめる');
+  await expect(title(page)).toHaveValue('傘の話');
+  await more(page, '下書きを捨てる');
+  await fits(page);
+  await press(page, '捨てる');
+  await expect(page.getByRole('button', { name: '新しく書く' })).toBeVisible();
+  await expect(draft).toBeHidden();
+  await page.reload();
+  await expect(draft).toBeHidden();
+});
+
+test('何も書かずに戻ると、下書きは増えない', async ({ page }) => {
+  await open(page);
+  await press(page, '新しく書く');
+  await press(page, '戻る');
+  await press(page, '新しく書く');
+  await title(page).fill('a');
+  await title(page).fill('');
+  await press(page, '戻る');
+  await expect(page.locator('#posts')).toContainText('雨の話');
+  await expect(page.locator('#drafts')).toBeHidden();
+});
+
+test('書式のボタンを押しても本文にとどまり、元に戻せる', async ({ page }) => {
+  await open(page);
+  await press(page, '新しく書く');
+  await body(page).fill('雨');
+  await body(page).selectText();
+  await press(page, '太字');
+  await expect(body(page)).toHaveValue('**雨**');
+  await expect(body(page)).toBeFocused();
+  await press(page, '見出し');
+  await expect(body(page)).toHaveValue('## **雨**');
+  await press(page, '元に戻す');
+  await press(page, '元に戻す');
+  await expect(body(page)).toHaveValue('雨');
+});
+
+test('見た目を確かめ、設定を決めて公開すると、サイトに出るまで見届ける', async ({
+  page,
+}) => {
+  const server = await open(page);
+  await press(page, '新しく書く');
+  await title(page).fill('傘の話');
+  await body(page).fill('一行目。\n二行目。');
+  await toLook(page);
+  await expect(look(page).getByRole('heading', { level: 1 })).toHaveText(
+    '傘の話',
+  );
+  await expect(look(page).locator('p br')).toHaveCount(1);
+  await fits(page);
+
+  // 分類がないと、設定が開く
+  await press(page, '公開する');
+  const settings = page.getByRole('dialog', { name: '記事の設定' });
+  await expect(settings.getByLabel('分類', { exact: true })).toBeFocused();
+  expect(server.asked).toEqual([]);
+  await fits(page);
+  await settings.getByRole('button', { name: '散歩' }).click();
+  await expect(settings.getByLabel('一覧に出る説明文')).toHaveAttribute(
+    'placeholder',
+    '一行目。二行目。',
+  );
+  await settings.getByLabel('トップに出る絵').selectOption('水たまり');
+  await settings.getByLabel('日付').fill('2026-12-01');
+  await settings.getByLabel('URLの名前').fill('Umbrella Story!');
+  await settings.getByRole('button', { name: '閉じる' }).click();
+  await expect(look(page)).toContainText('2026年12月1日');
+
+  await press(page, '公開する');
+  await expect(page.locator('#sent')).toContainText('検査しています');
+  await expect(page.locator('#drafts')).toBeHidden();
+  expect(server.asked).toEqual([
+    {
+      method: 'POST',
+      body: {
+        fields: {
+          title: '傘の話',
+          body: '一行目。\n二行目。',
+          kind: '散歩',
+          description: '',
+          art: 'puddle',
+          date: '2026-12-01',
+          slug: 'umbrella-story',
+        },
+      },
+    },
+  ]);
+
+  server.progress = 'live';
+  await page.reload();
+  await expect(page.locator('#news')).toContainText('「傘の話」を公開しました');
+  await expect(page.getByRole('link', { name: '記事を見る' })).toHaveAttribute(
+    'href',
+    '/blog/rain/',
+  );
+  await expect(page.locator('#sent')).toBeHidden();
+  await fits(page);
+});
+
+test('題名や本文がないと、公開しない', async ({ page }) => {
+  const server = await open(page);
+  await press(page, '新しく書く');
+  await body(page).fill('本文');
+  await toLook(page);
+  await press(page, '公開する');
+  await expect(page.getByRole('alert')).toContainText('題名がまだありません');
+  await expect(title(page)).toBeFocused();
+  expect(server.asked).toEqual([]);
+});
+
+test('公開できなかったら下書きに戻り、書いたものは消えない', async ({
+  page,
+}) => {
+  const server = await open(page, { hash: '#post-rain' });
+  await body(page).fill('書き直しました。');
+  await toLook(page);
+
+  server.refusal = 'changed';
+  await press(page, '変更を公開する');
+  await expect(page.getByRole('alert')).toContainText('別の所で変わっています');
+  await fits(page);
+
+  server.refusal = '';
+  await press(page, '変更を公開する');
+  await expect(page.locator('#sent')).toContainText('雨の話');
+  server.progress = 'failed';
+  await page.reload();
+  await expect(page.locator('#news')).toContainText('公開できませんでした');
+  await page.locator('#drafts').getByRole('link').click();
+  await expect(body(page)).toHaveValue('書き直しました。');
+});
+
+test('公開した記事を直しかけても、取り消せば元のまま', async ({ page }) => {
+  await open(page, { hash: '#post-rain' });
+  await expect(title(page)).toHaveValue('雨の話');
+  await press(page, 'そのほかの操作');
+  await expect(
+    page.getByRole('button', { name: '変更を取り消す' }),
+  ).toBeHidden();
+  await page.keyboard.press('Escape');
+
+  await title(page).fill('雪の話');
+  await toLook(page);
+  await press(page, '記事の設定');
+  await expect(page.getByLabel('日付')).toBeHidden();
+  await expect(page.getByLabel('URLの名前')).toBeHidden();
+  await press(page, '閉じる');
+  await toWrite(page);
+  await press(page, '戻る');
+  await expect(page.locator('#drafts')).toContainText('公開した記事の直しかけ');
+  await expect(page.locator('#posts').getByRole('link')).toHaveCount(0);
+
+  await page.locator('#drafts').getByRole('link').click();
+  await more(page, '変更を取り消す');
+  await press(page, '取り消す');
+  await page.locator('#posts').getByRole('link', { name: '雨の話' }).click();
+  await expect(title(page)).toHaveValue('雨の話');
+});
+
+test('公開した記事は、1回確かめてから削除する', async ({ page }) => {
+  const server = await open(page, { hash: '#post-rain' });
+  await more(page, '記事を削除する');
+  await press(page, 'やめる');
+  expect(server.asked).toEqual([]);
+  await more(page, '記事を削除する');
+  await press(page, '削除する');
+  await expect(page.locator('#sent')).toContainText('サイトから消しています');
+  expect(server.asked).toEqual([
+    { method: 'DELETE', body: { base: { id: 'rain', version: 'v1' } } },
+  ]);
+  server.progress = 'live';
+  server.posts = [];
+  await page.reload();
+  await expect(page.locator('#news')).toContainText('「雨の話」を削除しました');
+  await expect(page.locator('#posts-state')).toHaveText('まだありません');
+});
+
+test('書いている間にログインが切れても、書いたものは残る', async ({ page }) => {
+  const server = await open(page);
+  await press(page, '新しく書く');
+  await title(page).fill('傘の話');
+  await body(page).fill('本文');
+  await toLook(page);
+  await press(page, '記事の設定');
+  await press(page, '散歩');
+  await press(page, '閉じる');
+  server.refusal = 'signed-out';
+  await press(page, '公開する');
+  await expect(page.getByRole('alert')).toContainText('ログインが切れました');
+  await expect(
+    page.getByRole('button', { name: 'GitHubでログイン' }),
+  ).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto('/write/');
+  await expect(page.getByText('傘の話')).toBeHidden();
+  await giveSession(page);
+  await page.goto('/write/');
+  await expect(page.locator('#drafts')).toContainText('傘の話');
+});
+
+test('記事のページの「編集する」は、ログインした端末にだけ出る', async ({
+  page,
+}) => {
+  test.skip(!hasPosts, '記事が1つもない');
+  const edit = page.getByRole('link', { name: '編集する' });
+  await page.goto('/blog/');
+  await page.locator('#posts').getByRole('link').first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const address = page.url();
+  await expect(edit).toHaveCount(0);
+
+  await open(page);
+  await page.goto(address);
+  const id = new URL(address).pathname.split('/')[2];
+  await expect(edit).toHaveAttribute('href', `/write/#post-${id}`);
+
+  await page.goto('/write/');
+  await press(page, 'ログアウト');
+  await expect(
+    page.getByRole('button', { name: 'GitHubでログイン' }),
+  ).toBeVisible();
+  await page.waitForLoadState('load');
+  await page.goto(address);
+  await expect(edit).toHaveCount(0);
+});
+
+test('見た目の確認は、記事にあるスクリプトを動かさず、どんな書き方でも崩れない', async ({
+  page,
+}) => {
+  await open(page);
+  await press(page, '新しく書く');
+  await title(page).fill('いろいろ');
+  await body(page).fill(
+    [
+      '# 大見出し',
+      '#### 小見出し',
+      '> 引用\n> 二行目',
+      '1. 番号\n   - 中\n\n2. 次',
+      `| 表 | ${'長い見出し'.repeat(8)} | 列 | 列 | 列 | 列 |\n|---|---|---|---|---|---|\n| 1 | 2 | 3 | 4 | 5 | 6 |`,
+      `\`\`\`js\nconst long = '${'x'.repeat(200)}';\n\`\`\``,
+      'https://example.com/'.padEnd(200, 'a'),
+      '---',
+      '<img src="x" onerror="top.hacked = 1" alt=""><script>top.hacked = 1</script>',
+    ].join('\n\n'),
+  );
+  await toLook(page);
+  await expect(look(page).locator('table')).toBeVisible();
+  expect(await page.evaluate(() => 'hacked' in window)).toBe(false);
+
+  // 同じ見た目を、ふつうのページとして調べる
+  const html = await page.locator('#preview').getAttribute('srcdoc');
+  await page.route('**/looks', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: html!.replace(/<img src="x"[^]*?<\/script>/, ''),
+    }),
+  );
+  await page.goto('/looks');
+  const over = await page.evaluate(
+    () => document.documentElement.scrollWidth - innerWidth,
+  );
+  expect(over).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page })
+    .disableRules(['heading-order'])
+    .analyze();
+  expect(violations).toEqual([]);
+});

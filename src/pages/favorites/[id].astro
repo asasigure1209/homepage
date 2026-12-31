@@ -3,7 +3,8 @@ import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import Scene from '../../art/Scene.astro';
 import Site from '../../layouts/Site.astro';
 import { Button, Lead } from '../../sigureni';
-import { fullDate, getEntries } from '../../site';
+import { fullDate } from '../../date';
+import { getEntries } from '../../site';
 
 export const getStaticPaths = (async () =>
   (await getEntries('favorites')).map((favorite) => ({

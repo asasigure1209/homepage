@@ -3,7 +3,8 @@ import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import { getImage, Image } from 'astro:assets';
 import Site from '../../layouts/Site.astro';
 import { Button } from '../../sigureni';
-import { fullDate, getEntries } from '../../site';
+import { fullDate } from '../../date';
+import { getEntries } from '../../site';
 
 export const getStaticPaths = (async () => {
   const photos = await getEntries('photo');

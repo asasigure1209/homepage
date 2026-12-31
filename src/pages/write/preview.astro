@@ -1,0 +1,42 @@
+---
+// 書く画面の「見た目の確認」。送られてきた原稿を、公開したときと同じ見た目にして返す
+import Article from '../../components/Article.astro';
+import Base from '../../layouts/Base.astro';
+import { processor, shikiConfig } from '../../markdown';
+import { isOwner } from '../../server/auth';
+import { tidy } from '../../write/text';
+import { today } from '../../write/post';
+
+export const prerender = false;
+
+const { cookies, request, response, url } = Astro;
+if (!isOwner(cookies)) return new Response(null, { status: 401 });
+if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) {
+  return new Response(null, { status: 404 });
+}
+const { title, body, kind, date } = await request.json();
+const renderer = await processor.createRenderer({
+  syntaxHighlight: 'shiki',
+  shikiConfig,
+});
+const { code } = await renderer.render(tidy(String(body)));
+response.headers.set('cache-control', 'private, no-store');
+---
+
+<Base title="見た目の確認" description="" hidden>
+  <main>
+    <Article
+      title={title || '無題'}
+      kind={kind}
+      date={new Date(date || today())}
+    >
+      <Fragment set:html={code} />
+    </Article>
+  </main>
+</Base>
+
+<style>
+  main {
+    padding: 0 var(--space-24) var(--space-64);
+  }
+</style>
