@@ -71,7 +71,10 @@ export async function finishLogin(
   if (!login || !same(login.state, query.get('state') ?? '')) return 'failed';
   if (query.get('error') === 'access_denied') return 'cancelled';
   const code = query.get('code');
-  if (!code) return 'failed';
+  if (!code) {
+    console.error(`GitHub が code を出さなかった: ${query.get('error')}`);
+    return 'failed';
+  }
 
   let id;
   try {

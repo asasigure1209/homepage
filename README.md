@@ -65,7 +65,7 @@ alt: 雲の切れ間から差す光と、静かな水面
 | `GITHUB_CLIENT_SECRET` | GitHub App の Client secret                            |
 | `SESSION_SECRET`       | Cookie に封をする合言葉。`openssl rand -hex 32` で作る |
 
-`SESSION_SECRET` を変えると、すべての端末がログアウトします。
+端末をなくしたときは、`SESSION_SECRET` を変えて、デプロイし直します。変えるだけでは効きません。デプロイが終わると、すべての端末がログアウトします。
 
 ## 部品
 

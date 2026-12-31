@@ -2,20 +2,21 @@
 import PageHead from '../components/PageHead.astro';
 // Site.astro は記事をすべて読む。サーバーに載せないよう、ここでは使わない
 import Base from '../layouts/Base.astro';
-import { config, isOwner, type LoginResult } from '../server/auth';
+import { config, isOwner } from '../server/auth';
 import { Button, Nav, ThemeSwitch } from '../sigureni';
 
 export const prerender = false;
 
-const messages: Partial<Record<LoginResult, string>> = {
-  cancelled: 'ログインを取りやめました。',
-  stranger: 'このアカウントでは入れません。',
-  failed: 'ログインできませんでした。もう一度お試しください。',
-};
+// 値は URL から来る。Object だと、toString なども見つかってしまう
+const messages = new Map([
+  ['cancelled', 'ログインを取りやめました。'],
+  ['stranger', 'このアカウントでは入れません。'],
+  ['failed', 'ログインできませんでした。もう一度お試しください。'],
+]);
 
 const signedIn = isOwner(Astro.cookies);
 const message =
-  !signedIn && messages[Astro.url.searchParams.get('login') as LoginResult];
+  !signedIn && messages.get(Astro.url.searchParams.get('login') ?? '');
 const description = !config
   ? '書く画面は、まだ準備中です。'
   : signedIn

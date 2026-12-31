@@ -1,9 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { seal, unseal } from '../src/server/seal';
+import { keys } from './keys';
 import { expect, test } from './test';
 
 const OWNER = 31458031;
 const SESSION = '__Host-session';
+const DAY = 24 * 60 * 60;
 
 const signInButton = (page: Page) =>
   page.getByRole('button', { name: 'GitHubでログイン' });
@@ -34,6 +37,8 @@ async function onGitHub(
   await openRedirectsAgain(page);
   await page.route('https://github.com/login/oauth/authorize?*', (route) => {
     const asked = new URL(route.request().url()).searchParams;
+    expect(asked.get('client_id')).toBe(keys.GITHUB_CLIENT_ID);
+    expect(asked.get('code_challenge_method')).toBe('S256');
     const back = `http://localhost:4321/api/auth/callback?${new URLSearchParams(answer(asked))}`;
     return route.fulfill({
       contentType: 'text/html',
@@ -68,9 +73,17 @@ test('本人はログインでき、開き直しても入ったままで、ロ�
     sameSite: 'Lax',
     path: '/',
   });
-  const days = (cookie.expires - Date.now() / 1000) / (24 * 60 * 60);
+  const days = (cookie.expires - Date.now() / 1000) / DAY;
   expect(days).toBeGreaterThan(29.9);
   expect(days).toBeLessThanOrEqual(30);
+  // 封の期限も、Cookie の期限とそろっている
+  const realNow = Date.now;
+  try {
+    Date.now = () => realNow() + 29.9 * DAY * 1000;
+    expect(unseal(cookie.value, 'session', keys.SESSION_SECRET)).toBe(OWNER);
+  } finally {
+    Date.now = realNow;
+  }
   expect((await page.context().cookies()).map(({ name }) => name)).toEqual([
     SESSION,
   ]);
@@ -156,6 +169,56 @@ test('入れない: Cookie を書き換えた人と、ログインの途中の C
   await page.context().addCookies([{ ...cookie, value: login.value }]);
   await page.goto('/write/');
   await expect(signInButton(page)).toBeVisible();
+});
+
+test('入れない: 期限が切れた Cookie と、別の人の Cookie', async ({ page }) => {
+  await page.goto('/write/');
+  const open = async (id: number, seconds: number) => {
+    await page.context().addCookies([
+      {
+        name: SESSION,
+        value: seal(id, seconds, 'session', keys.SESSION_SECRET),
+        domain: 'localhost',
+        path: '/',
+        secure: true,
+      },
+    ]);
+    await page.reload();
+  };
+  await open(OWNER, DAY);
+  await expect(signOutButton(page)).toBeVisible();
+  await open(OWNER, -1);
+  await expect(signInButton(page)).toBeVisible();
+  await open(OWNER + 1, DAY);
+  await expect(signInButton(page)).toBeVisible();
+});
+
+test('ログインの合言葉は、毎回変わる', async ({ page }) => {
+  const asked: URLSearchParams[] = [];
+  await onGitHub(page, (params) => {
+    asked.push(params);
+    return { error: 'access_denied', state: params.get('state')! };
+  });
+  await page.goto('/write/');
+  for (let count = 1; count <= 2; count++) {
+    await signInButton(page).click();
+    await expect.poll(() => asked.length).toBe(count);
+    await expect(page.getByRole('alert')).toBeVisible();
+  }
+  for (const name of ['state', 'code_challenge']) {
+    expect(asked[0].get(name)).toHaveLength(43);
+    expect(asked[0].get(name)).not.toBe(asked[1].get(name));
+  }
+});
+
+test('URL の login に知らない言葉があっても、何も出さずに開く', async ({
+  page,
+}) => {
+  for (const word of ['toString', 'hasOwnProperty', '<b>a</b>']) {
+    await page.goto(`/write/?login=${encodeURIComponent(word)}`);
+    await expect(signInButton(page)).toBeVisible();
+    await expect(page.getByRole('alert')).toBeHidden();
+  }
 });
 
 test('ほかのサイトからは、ログインもログアウトも始められない', async ({

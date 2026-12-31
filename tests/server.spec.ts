@@ -6,6 +6,9 @@ test('書く画面は、どこにも控えを残さず、検索結果にも載�
   const response = await request.get('/write/');
   expect(response.status()).toBe(200);
   expect(response.headers()['cache-control']).toBe('private, no-store');
+  expect(response.headers()['content-security-policy']).toBe(
+    "frame-ancestors 'none'",
+  );
   expect(await response.text()).toContain(
     '<meta name="robots" content="noindex">',
   );

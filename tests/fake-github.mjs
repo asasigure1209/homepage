@@ -19,6 +19,10 @@ globalThis.fetch = async (input, init) => {
     const known =
       sent.get('client_id') === GITHUB_CLIENT_ID &&
       sent.get('client_secret') === GITHUB_CLIENT_SECRET;
+    // JSON で欲しいと言わないと、別の形で返ってくる
+    if (init.headers.accept !== 'application/json') {
+      return new Response('error=bad_verification_code');
+    }
     // GitHub は、断るときも 200 で返す
     return Response.json(
       verified && known
@@ -29,6 +33,8 @@ globalThis.fetch = async (input, init) => {
 
   if (href === 'https://api.github.com/user') {
     const id = init.headers.authorization.replace('Bearer token-', '');
+    // GitHub は、名乗らない相手を断る
+    if (!init.headers['user-agent']) return new Response(null, { status: 403 });
     if (id === '500') return new Response(null, { status: 500 });
     return Response.json({ id: Number(id) });
   }

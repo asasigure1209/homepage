@@ -4,6 +4,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -84,7 +85,7 @@ async function answer(req, res) {
     if (cookies.length) headers['set-cookie'] = cookies;
     res.writeHead(response.status, headers);
     if (!response.body) return res.end();
-    return Readable.fromWeb(response.body).pipe(res);
+    return pipeline(Readable.fromWeb(response.body), res);
   }
   res.writeHead(404).end();
 }

@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { keys } from './tests/keys';
 
 const PORT = 4321;
 const phone = { width: 360, height: 740 };
@@ -18,12 +19,7 @@ export default defineConfig({
   },
   webServer: {
     command: `node --import ./tests/fake-github.mjs scripts/preview.mjs --port ${PORT}`,
-    // 本物の鍵ではない。検査のためだけの値
-    env: {
-      GITHUB_CLIENT_ID: 'test-client-id',
-      GITHUB_CLIENT_SECRET: 'test-client-secret',
-      SESSION_SECRET: 'test-session-secret-0123456789abcdef',
-    },
+    env: keys,
     port: PORT,
     // 前のビルドの関数を持ったままのサーバーを、使い回さない
     reuseExistingServer: false,
