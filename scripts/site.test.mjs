@@ -9,7 +9,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 
 const built = '.vercel/output';
@@ -42,18 +42,30 @@ test('公開前の版に、リンク切れがない', () => {
   assert.deepEqual(brokenLinks(`${built}/static`), []);
 });
 
-test('公開すると、見本が消えて検索結果に載る', () => {
+test('公開すると、見本が消えて検索結果に載る', async () => {
   // ビルドは .vercel/output を必ず書き換える。このあとの検査で使うので、よけておく
+  rmSync(kept, { recursive: true, force: true }); // 前回、途中で止まったときの残り
   renameSync(built, kept);
+  let write;
   try {
     execFileSync('npx', ['astro', 'build', '--outDir', dist], {
       env: { ...process.env, PUBLISHED: 'true' },
       stdio: 'pipe',
     });
+    const dir = `${built}/functions/_render.func`;
+    const { handler } = JSON.parse(readFileSync(`${dir}/.vc-config.json`));
+    const { default: app } = await import(resolve(dir, handler));
+    const response = await app.fetch(
+      new Request('https://asasigure.com/write/'),
+    );
+    write = await response.text();
   } finally {
     rmSync(built, { recursive: true, force: true });
     renameSync(kept, built);
   }
+  assert.match(write, /<h1[^>]*>書く</);
+  assert.ok(write.includes('noindex'), '書く画面が検索結果に載る');
+
   const samples = globSync('src/content/**/*.md')
     .map((file) => readFileSync(file, 'utf8'))
     .filter((text) => /^sample: true$/m.test(text))

@@ -2,12 +2,26 @@ import react from '@astrojs/react';
 import vercel from '@astrojs/vercel';
 import { defineConfig, envField } from 'astro/config';
 
+// 画像はビルドのときに縮めておく。見る人の求めで縮め直す入り口（/_image）は使わないので、
+// 本番では閉じる。npm run dev では、写真を出すのに使う
+/** @type {import('astro').AstroIntegration} */
+const noImageEndpoint = {
+  name: 'no-image-endpoint',
+  hooks: {
+    'astro:config:setup': ({ command, updateConfig }) => {
+      if (command !== 'build') return;
+      updateConfig({
+        image: { endpoint: { entrypoint: './src/no-image.ts' } },
+      });
+    },
+  },
+};
+
 export default defineConfig({
   site: 'https://asasigure.com',
   // ページはビルドのときに作る。サーバーで動くのは prerender = false を書いた所だけ
   adapter: vercel(),
-  image: { endpoint: { entrypoint: './src/no-image.ts' } },
-  integrations: [react()],
+  integrations: [react(), noImageEndpoint],
   env: {
     schema: {
       // 公開日に default を true にする。検索結果に載り、見本がすべて消える

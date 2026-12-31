@@ -44,8 +44,10 @@ function find(path) {
 
 async function answer(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
+  const extra = {};
   const sendFile = (file, status) => {
     res.writeHead(status, {
+      ...extra,
       'content-type': types[extname(file)] ?? 'application/octet-stream',
     });
     createReadStream(file).pipe(res);
@@ -57,7 +59,11 @@ async function answer(req, res) {
       if (file) return sendFile(file, 200);
       continue;
     }
-    if (route.continue || !new RegExp(route.src).test(url.pathname)) continue;
+    if (!new RegExp(route.src).test(url.pathname)) continue;
+    if (route.continue) {
+      Object.assign(extra, route.headers);
+      continue;
+    }
     if (route.dest.startsWith('/')) {
       return sendFile(join(root, route.dest), route.status ?? 200);
     }
@@ -73,7 +79,7 @@ async function answer(req, res) {
       }),
     );
     // Set-Cookie は、ひとつずつ分けて送る
-    const headers = Object.fromEntries(response.headers);
+    const headers = { ...extra, ...Object.fromEntries(response.headers) };
     const cookies = response.headers.getSetCookie();
     if (cookies.length) headers['set-cookie'] = cookies;
     res.writeHead(response.status, headers);

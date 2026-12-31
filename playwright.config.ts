@@ -19,7 +19,8 @@ export default defineConfig({
   webServer: {
     command: `node scripts/preview.mjs --port ${PORT}`,
     port: PORT,
-    reuseExistingServer: !process.env.CI,
+    // 前のビルドの関数を持ったままのサーバーを、使い回さない
+    reuseExistingServer: false,
   },
   projects: [
     { name: 'phone-light', use: { viewport: phone, colorScheme: 'light' } },
