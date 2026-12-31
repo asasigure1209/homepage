@@ -198,9 +198,11 @@ const artLabels = new Map<string, string>([
     position: fixed;
     inset: 0 0 auto;
     height: var(--visible-height, 100dvh);
-    max-width: 1200px;
-    margin: 0 auto;
     background: var(--page);
+  }
+  /* 書いている間は、ページがスクロールしない。スクロールバーの分も使う */
+  :global(html:has(#desk:not([hidden]))) {
+    scrollbar-gutter: auto;
   }
   .bar {
     display: flex;
@@ -318,6 +320,9 @@ const artLabels = new Map<string, string>([
   @media (min-width: 900px) {
     .sides {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tools {
+      flex-wrap: wrap;
     }
     .looks {
       border-left: 1px solid var(--line);
