@@ -9,6 +9,7 @@ Node.js 22 で動きます。
 ```sh
 npm ci
 npm run dev      # http://localhost:4321
+npm run build && npm run preview   # ビルドしたものを、Vercel と同じ振り分けで開く
 npm run check    # CI と同じ検査をまとめて実行
 npm run format   # 書き方をそろえる
 ```
@@ -51,6 +52,10 @@ alt: 雲の切れ間から差す光と、静かな水面
 ## 公開する
 
 `astro.config.mjs` の `PUBLISHED` を `true` にすると、検索結果に載るようになり、見本がすべて消えます。公開版は `PUBLISHED=true npm run build` で先に確かめられます。
+
+## サーバーで動く所
+
+ページは、ビルドのときに作った HTML をそのまま返します。サーバーで動くのは `export const prerender = false` を書いた所だけで、Vercel の関数になります。
 
 ## 部品
 

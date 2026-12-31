@@ -3,9 +3,12 @@ import { expect, test } from './test';
 import { globSync } from 'node:fs';
 
 // ビルドしてできた全ページを調べる。ページを足しても、ここに書き足さなくてよい
-const pages = globSync('**/*.html', { cwd: 'dist' }).map(
+const pages = globSync('**/*.html', { cwd: '.vercel/output/static' }).map(
   (file) => '/' + file.replace(/(index)?\.html$/, ''),
 );
+
+// 開くたびにサーバーで作るページは、ファイルにならない
+pages.push('/write/');
 
 test('調べるページがある', () => {
   expect(pages).toContain('/');

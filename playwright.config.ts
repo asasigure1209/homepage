@@ -17,7 +17,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: {
-    command: `npx astro preview --ignore-lock --port ${PORT}`,
+    command: `node scripts/preview.mjs --port ${PORT}`,
     port: PORT,
     reuseExistingServer: !process.env.CI,
   },

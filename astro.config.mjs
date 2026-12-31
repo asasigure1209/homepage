@@ -1,8 +1,12 @@
 import react from '@astrojs/react';
+import vercel from '@astrojs/vercel';
 import { defineConfig, envField } from 'astro/config';
 
 export default defineConfig({
   site: 'https://asasigure.com',
+  // ページはビルドのときに作る。サーバーで動くのは prerender = false を書いた所だけ
+  adapter: vercel(),
+  image: { endpoint: { entrypoint: './src/no-image.ts' } },
   integrations: [react()],
   env: {
     schema: {

@@ -5,14 +5,18 @@ import {
   globSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { after, test } from 'node:test';
 
-const published = mkdtempSync(join(tmpdir(), 'homepage-'));
-after(() => rmSync(published, { recursive: true }));
+const built = '.vercel/output';
+const kept = `${built}-kept`;
+const dist = mkdtempSync(join(tmpdir(), 'homepage-'));
+const published = join(dist, 'client');
+after(() => rmSync(dist, { recursive: true }));
 
 const pagesIn = (dir) =>
   globSync('**/*.html', { cwd: dir }).map((file) => ({
@@ -35,14 +39,21 @@ function brokenLinks(dir) {
 }
 
 test('公開前の版に、リンク切れがない', () => {
-  assert.deepEqual(brokenLinks('dist'), []);
+  assert.deepEqual(brokenLinks(`${built}/static`), []);
 });
 
 test('公開すると、見本が消えて検索結果に載る', () => {
-  execFileSync('npx', ['astro', 'build', '--outDir', published], {
-    env: { ...process.env, PUBLISHED: 'true' },
-    stdio: 'pipe',
-  });
+  // ビルドは .vercel/output を必ず書き換える。このあとの検査で使うので、よけておく
+  renameSync(built, kept);
+  try {
+    execFileSync('npx', ['astro', 'build', '--outDir', dist], {
+      env: { ...process.env, PUBLISHED: 'true' },
+      stdio: 'pipe',
+    });
+  } finally {
+    rmSync(built, { recursive: true, force: true });
+    renameSync(kept, built);
+  }
   const samples = globSync('src/content/**/*.md')
     .map((file) => readFileSync(file, 'utf8'))
     .filter((text) => /^sample: true$/m.test(text))

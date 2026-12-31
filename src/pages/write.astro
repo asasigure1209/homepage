@@ -1,0 +1,12 @@
+---
+import PageHead from '../components/PageHead.astro';
+import Site from '../layouts/Site.astro';
+
+export const prerender = false;
+
+Astro.response.headers.set('cache-control', 'private, no-store');
+---
+
+<Site title="書く | asasigure" description="準備中" hidden>
+  <PageHead title="書く" description="書く画面は、まだ準備中です。" />
+</Site>
