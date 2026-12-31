@@ -524,3 +524,21 @@ test('見た目の確認は、記事にあるスクリプトを動かさず、�
     .analyze();
   expect(violations).toEqual([]);
 });
+
+test('広い画面では、幅いっぱいに使い、どのボタンも見切れない', async ({
+  page,
+}) => {
+  test.skip(!isWide(page));
+  await open(page, { hash: '#post-rain' });
+  for (const width of [900, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.locator('#desk').boundingBox()).toMatchObject({
+      x: 0,
+      width,
+    });
+    for (const button of await page.locator('#desk button:visible').all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    await fits(page);
+  }
+});
