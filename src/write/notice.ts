@@ -1,0 +1,54 @@
+import { RefusedByServer } from './client';
+import { find, make } from './dom';
+import type { Refusal } from './post';
+
+// 書いている人に知らせる文と、出す所
+
+export const refusals: Record<Refusal, string> = {
+  'signed-out':
+    'ログインが切れました。書いたものは、この端末に残っています。ログインし直すと、続けられます。',
+  'not-ready': 'GitHubに保存する鍵が、まだ入っていません。',
+  invalid: '公開できない内容が入っています。「記事の設定」を見直してください。',
+  'no-image':
+    '本文に、画像のファイルへのリンクがあります。写真はまだ載せられないので、外すと公開できます。',
+  taken:
+    'そのURLの名前は、もう使われています。「記事の設定」で変えてください。',
+  changed:
+    'この記事は、開いたあとに別の所で変わっています。上書きしないように、止めました。原稿をコピーして変更を取り消し、もう一度開いてください。',
+  busy: 'ひとつ前の公開が、まだ終わっていません。終わってから、もう一度押してください。',
+  unreachable: 'つながりませんでした。少し待って、もう一度お試しください。',
+};
+
+export const reasonOf = (error: unknown): Refusal => {
+  if (error instanceof RefusedByServer) return error.reason;
+  throw error;
+};
+
+export const signIn = { href: '/write/', label: 'ログインし直す' };
+
+/** 一覧の上に出す知らせ */
+export function news(text: string, link?: { href: string; label: string }) {
+  const box = find('news');
+  box.replaceChildren(make('p', 'body', text));
+  if (link) {
+    const anchor = make('a', 'body', link.label);
+    anchor.setAttribute('href', link.href);
+    box.append(anchor);
+  }
+  box.hidden = false;
+}
+
+/** 書く所の上に出す、困ったことの知らせ。text がなければ消す */
+export function problem(text?: string, error?: unknown) {
+  const box = find('problem');
+  box.hidden = !text;
+  box.querySelector('p')!.textContent = text ?? '';
+  box.querySelector('form')!.hidden = !(
+    error instanceof RefusedByServer && error.reason === 'signed-out'
+  );
+}
+
+/** 書く所の一番上に出す、いまの様子 */
+export const say = (text: string) => {
+  find('state').textContent = text;
+};

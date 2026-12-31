@@ -26,6 +26,11 @@ export interface Delivery {
 const PREFIX = 'asasigure:draft:';
 
 export const drafts = new Map<string, Draft>();
+/** 画面で開いている原稿 */
+export let opened: Draft | undefined;
+export const setOpened = (draft: Draft | undefined) => {
+  opened = draft;
+};
 /** 端末に残せず、画面だけが持っているもの */
 const unsaved = new Set<string>();
 
@@ -92,6 +97,14 @@ export function dropDraft(key: string) {
   } catch {
     // 保存を禁じた端末には、もともと残っていない
   }
+}
+
+/** 頼みをやめて、また書き直せるようにする */
+export function giveBack(draft: Draft) {
+  delete draft.sent;
+  // 何も直さずに削除だけを頼んだものは、下書きにしない
+  if (draft.updatedAt) saveDraft(draft);
+  else dropDraft(draft.key);
 }
 
 /** まだ残していない、新しい下書き */

@@ -59,6 +59,10 @@ export const emptyFields: Fields = {
   slug: '',
 };
 
+/** 画面に出す名前。題名がないこともある */
+export const nameOf = ({ fields }: { fields: Fields }) =>
+  fields.title.trim() || '無題';
+
 /** 今日の日付（日本時間） */
 export const today = () =>
   new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
