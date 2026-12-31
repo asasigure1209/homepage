@@ -39,6 +39,8 @@ function addCommit(tree, parents, message, date = new Date()) {
 // サイトの中身が増えても減っても、検査が変わらないように、決まった1つずつから始める
 const files = {
   'src/content/blog/drawing.md': readFileSync('tests/drawing.md', 'utf8'),
+  // 書く画面を使わずに、手で置いた画像
+  'src/content/blog/rain.webp': Buffer.from('手で置いた画像'),
   'src/content/favorites/umbrella.md': readFileSync(
     'tests/favorite.md',
     'utf8',

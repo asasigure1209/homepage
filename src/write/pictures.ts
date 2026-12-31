@@ -6,8 +6,10 @@ import type { Shrunk } from './shrink';
 
 export interface Picture extends Pick<Shrunk, 'blob' | 'width' | 'height'> {
   key: string;
-  /** 足した時刻。並べる順にも使う */
+  /** 足した時刻。並べる順に使う */
   at: number;
+  /** どの下書きも使っていないと、はじめて分かった時刻 */
+  unusedSince?: number;
 }
 
 /** 画面に出せる画像 */
@@ -61,15 +63,21 @@ export const pictureOf = (key: string) => pictures.get(key);
 export const byAdded = (a: { key: string }, b: { key: string }) =>
   (pictureOf(a.key)?.at ?? 0) - (pictureOf(b.key)?.at ?? 0);
 
-/** 端末にある画像を読む。下書きのなくなったものは、1日おいて片づける */
+/** 端末にある画像を読む。どの下書きも使わなくなったものは、元に戻せるように、1日おいて片づける */
 export async function loadPictures(inUse: (key: string) => boolean) {
   try {
     const all: Picture[] = await done((await store('readonly')).getAll());
     for (const picture of all.filter(isMine)) {
-      if (inUse(picture.key)) show(picture);
-      // 足している途中の、ほかのタブのものは消さない
-      else if (Date.now() - picture.at > DAY) {
+      const { unusedSince, ...rest } = picture;
+      const used = inUse(picture.key);
+      if (!used && unusedSince && Date.now() - unusedSince > DAY) {
         (await store('readwrite')).delete(picture.key);
+        continue;
+      }
+      show(rest);
+      if (used && unusedSince) (await store('readwrite')).put(rest);
+      if (!used && !unusedSince) {
+        (await store('readwrite')).put({ ...rest, unusedSince: Date.now() });
       }
     }
   } catch {
@@ -104,13 +112,17 @@ export function forgetPicture(key: string) {
 
 /** 公開している写真の画像。写真のページなら id ごと、記事の中の写真ならファイル名ごと */
 let published: Record<string, Shown> = {};
+/** 公開しているものの一覧を読めたか。読めないうちは、ないとは言えない */
+export let knowsPublished = false;
 
 export async function loadPublished() {
   try {
     const response = await fetch(`/${section}/pictures.json`, {
       cache: 'no-cache',
     });
-    if (response.ok) published = await response.json();
+    if (!response.ok) return;
+    published = await response.json();
+    knowsPublished = true;
   } catch {
     // 画像がなくても、題名などは直せる
   }

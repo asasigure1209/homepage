@@ -1,8 +1,9 @@
 import { find } from './dom';
-import { opened } from './drafts';
+import { drafts, opened, type Draft } from './drafts';
 import { posts } from './lists';
 import { problem, say } from './notice';
 import {
+  knowsPublished,
   pictureOf,
   publishedPicture,
   savePicture,
@@ -53,6 +54,25 @@ export const unsentPictures = (body: string): Blob[] =>
     .filter((name) => !publishedPicture(name))
     .flatMap((name) => pictureOf(name)?.blob ?? []);
 
+/** draft の本文が next に変わると、出せなくなる下書き。サイトから消える写真を、まだ使っている */
+export function losers(draft: Draft, next: string): Draft[] {
+  const before = posts?.find(({ id }) => id === draft.base?.id)?.fields.body;
+  const names = pictureNames(before ?? '').filter(
+    (name) =>
+      !pictureNames(next).includes(name) &&
+      !pictureOf(name) &&
+      !posts?.some(
+        ({ id, fields }) =>
+          id !== draft.base?.id && pictureNames(fields.body).includes(name),
+      ),
+  );
+  return [...drafts.values()].filter(
+    ({ key, fields }) =>
+      key !== draft.key &&
+      pictureNames(fields.body).some((name) => names.includes(name)),
+  );
+}
+
 type Answer = 'put' | 'below' | 'remove' | '';
 
 /** 添え書きなどを聞く。photo には、書いてもらったものが入る */
@@ -91,7 +111,9 @@ async function add(file: File) {
   const draft = opened;
   if (!draft) return;
   say('写真を小さくしています');
-  button.disabled = true;
+  // 小さくしている間に公開すると、写真が抜けたまま出る
+  const buttons = [button, find<HTMLButtonElement>('publish')];
+  for (const button of buttons) button.disabled = true;
   let picture: Picture;
   try {
     const { blob, width, height } = await shrink(file);
@@ -107,10 +129,10 @@ async function add(file: File) {
     );
   } finally {
     say('');
-    button.disabled = false;
+    for (const button of buttons) button.disabled = false;
   }
-  // 縮めている間に、ほかの原稿を開いていることもある
-  const isOpen = () => opened?.key === draft.key;
+  // 縮めている間に、ほかの原稿を開いたり、別のタブで公開したりすることもある
+  const isOpen = () => opened?.key === draft.key && !opened.sent;
   if (!isOpen()) return;
 
   const photo = { name: picture.key, alt: '', caption: '' };
@@ -152,6 +174,6 @@ export function fillImages(page: Document) {
       image.width = picture.width;
       image.height = picture.height;
       image.alt = alt;
-    } else if (posts) image.replaceWith('（写真が見つかりません）');
+    } else if (knowsPublished) image.replaceWith('（写真が見つかりません）');
   }
 }

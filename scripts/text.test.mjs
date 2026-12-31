@@ -118,12 +118,7 @@ test('写真は、前後を空けた1行で入る', () => {
 });
 
 test('写真の説明と添え書きは、どんな文字でも元に戻る', () => {
-  for (const text of [
-    '雨',
-    'a "b" [c](d) \\',
-    '&amp; <b> *強* `x` ~~',
-    '\\"',
-  ]) {
+  for (const text of ['雨', 'a "b" [c](d) \\', '&amp; <b> *強* ~~', '\\"']) {
     const photo = { ...rain, alt: text, caption: text };
     assert.deepEqual(photoAt(at(`${photoLine(photo)}|`)), photo);
   }
@@ -134,6 +129,10 @@ test('写真の説明と添え書きは、どんな文字でも元に戻る', ()
   ]) {
     assert.equal(photoAt(at(text)), undefined);
   }
+});
+
+test('説明の ` は、サイトを作るときに文字化けするので除く', () => {
+  assert.equal(photoLine({ ...rain, alt: '`x`' }), '![x](./photo-1.webp)');
 });
 
 test('写真のすぐ下に続けて書いても、説明文は本文から作る', () => {

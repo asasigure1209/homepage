@@ -4,6 +4,7 @@ import { toFile } from '../write/file';
 import {
   BEST_MAX,
   emptyFields,
+  isPictureName,
   pictureName,
   sectionNames,
   today,
@@ -164,7 +165,7 @@ async function newImages(
   });
 }
 
-/** id の中身が text に変わると、どこからも使われなくなる画像を消す */
+/** id の中身が text に変わると、どこからも使われなくなる画像を消す。記事に手で置いたものは残す */
 function dropImages(
   section: Section,
   { files, others }: Snapshot,
@@ -179,6 +180,7 @@ function dropImages(
   return [...others.keys()]
     .filter(
       (name) =>
+        (section === 'photo' || isPictureName(name)) &&
         before.includes(`./${name}`) &&
         !after.some((text) => text.includes(`./${name}`)),
     )

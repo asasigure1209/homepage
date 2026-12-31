@@ -1,4 +1,4 @@
-import { fillImages, unsentPictures } from './attach';
+import { fillImages, losers, unsentPictures } from './attach';
 import { fetchPreview, publish, remove } from './client';
 import { follow, send } from './delivery';
 import { rememberDevice } from './device';
@@ -37,7 +37,7 @@ const publishButton = find<HTMLButtonElement>('publish');
 
 /* ---- 公開と、そのほかの操作 ---- */
 
-publishButton.addEventListener('click', () => {
+publishButton.addEventListener('click', async () => {
   if (!opened) return;
   const { fields } = opened;
   const missing = [title, body].find((input) => !input.value.trim());
@@ -68,6 +68,7 @@ publishButton.addEventListener('click', () => {
     return find('kind').focus();
   }
   const draft = opened;
+  if (!(await mayDropPictures(draft, fields.body))) return;
   void send({
     set: [draft],
     removes: false,
@@ -77,6 +78,19 @@ publishButton.addEventListener('click', () => {
     isOpen: () => opened === draft,
   });
 });
+
+/** サイトから消える写真を、ほかの下書きが使っていれば、先に確かめる */
+async function mayDropPictures(draft: Draft, next: string) {
+  const [other] = losers(draft, next);
+  return (
+    !other ||
+    makeSure(
+      `下書き「${nameOf(other)}」も、同じ写真を使っています`,
+      'このまま進めると、写真がサイトから消えて、下書きを公開できなくなります。先に下書きを公開すると、写真は残ります。',
+      'このまま進める',
+    )
+  );
+}
 
 const act = (id: string, work: (draft: Draft) => unknown) =>
   onMenu(id, () => opened && work(opened));
@@ -120,7 +134,7 @@ act('remove', async (draft) => {
       : 'サイトから消えます。',
     '削除する',
   );
-  if (!yes) return;
+  if (!yes || !(await mayDropPictures(draft, ''))) return;
   await send({
     set: [draft],
     removes: true,

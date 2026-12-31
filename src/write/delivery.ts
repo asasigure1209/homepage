@@ -61,7 +61,7 @@ export async function send({ set, removes, ask, isOpen }: Order) {
       reason === 'unreachable'
         ? `返事が届きませんでした。${removes ? '削除' : '公開'}できていることもあります。少し待ってサイトを見てから、もう一度お試しください。`
         : refusals[reason];
-    if (reason === 'changed') void loadPosts();
+    if (reason === 'changed' || reason === 'no-image') void loadPosts();
     if (isOpen()) {
       freezeDesk(false);
       say('');

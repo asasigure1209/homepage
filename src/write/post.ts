@@ -107,6 +107,10 @@ export async function pictureName(
   return `photo-${text}.${extension}`;
 }
 
+/** 書く画面で入れた写真の名前か。手で置いた画像は、別の名前になっている */
+export const isPictureName = (name: string) =>
+  /^photo-[0-9a-f]{12}\.(webp|jpg)$/.test(name);
+
 /** 本文に書いてある、書く画面で入れた写真の名前 */
 export const pictureNames = (body: string) => [
   ...new Set(body.match(/photo-[0-9a-f]{12}\.(webp|jpg)/g)),

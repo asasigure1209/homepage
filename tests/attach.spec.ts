@@ -274,12 +274,9 @@ test('一度に出せる枚数を超えたら、足すときに知らせる', as
   await expect(dialog(page)).toBeHidden();
 });
 
-test('写真のページを開いても、記事の写真は消えない', async ({ page }) => {
-  await open(page);
-  await press(page, '新しい記事');
-  await add(page, await small());
-  // 2日前に足したことにする
-  await page.evaluate(async () => {
+/** 端末にある写真を、2日前に足したことにする */
+const makeOld = (page: Page) =>
+  page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => {
       const request = indexedDB.open('asasigure', 1);
       request.onsuccess = () => resolve(request.result);
@@ -295,6 +292,12 @@ test('写真のページを開いても、記事の写真は消えない', async
     await new Promise((resolve) => (store.transaction.oncomplete = resolve));
     db.close();
   });
+
+test('写真のページを開いても、記事の写真は消えない', async ({ page }) => {
+  await open(page);
+  await press(page, '新しい記事');
+  await add(page, await small());
+  await makeOld(page);
   for (const other of ['photo', 'favorites']) {
     await page.goto(`/write/${other}/`);
     await expect(page.locator('#posts')).toContainText('雨の話');
@@ -317,4 +320,85 @@ test('端末の空きが足りなければ、足したときに知らせる', as
   await expect(page.getByRole('alert')).toContainText('保存できません');
   await toLook(page);
   await expect(look(page).locator('img')).toBeVisible();
+});
+
+test('切り取った写真の行を、開き直したあとに貼っても、写真が出る', async ({
+  page,
+}) => {
+  await open(page);
+  await press(page, '新しい記事');
+  await add(page, await small());
+  await makeOld(page);
+  const text = await body(page).inputValue();
+  await body(page).fill('あとで貼る');
+  await expect(page.getByText('保存しました')).toBeVisible();
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await expect(body(page)).toHaveValue('あとで貼る');
+  }
+  await body(page).fill(text);
+  await toLook(page);
+  await expect(look(page).locator('img')).toBeVisible();
+  await page.reload();
+  await toLook(page);
+  await expect(look(page).locator('img')).toBeVisible();
+});
+
+test('写真を小さくしている間は、公開できない', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = window.createImageBitmap;
+    window.createImageBitmap = (async (file: Blob) => {
+      await new Promise((resolve) => addEventListener('go', resolve));
+      return real(file);
+    }) as typeof real;
+  });
+  await open(page, '#post-rain');
+  await body(page).press('Control+Home');
+  await choose(page, await small());
+  await toLook(page);
+  const publish = page.getByRole('button', { name: '変更を公開する' });
+  await expect(publish).toBeDisabled();
+  await page.evaluate(() => dispatchEvent(new Event('go')));
+  await press(page, '本文に入れる');
+  await expect(publish).toBeEnabled();
+});
+
+test('ほかの下書きが使っている写真を消す前に、確かめる', async ({ page }) => {
+  const server = await open(page, '#post-rain');
+  const text = await body(page).inputValue();
+  await press(page, '戻る');
+  await press(page, '新しい記事');
+  await page.getByLabel('題名').fill('雨の話の写し');
+  await body(page).fill(text);
+  await press(page, '戻る');
+  await page.locator('#posts').getByRole('link').click();
+  await press(page, 'そのほかの操作');
+  await press(page, '記事を削除する');
+  await press(page, '削除する');
+  await expect(dialog(page)).toContainText(
+    '下書き「雨の話の写し」も、同じ写真を使っています',
+  );
+  await fits(page);
+  await press(page, 'やめる');
+  expect(server.sent).toHaveLength(0);
+
+  // 写真を残す直しなら、聞かない
+  await body(page).press('Control+Home');
+  await page.keyboard.type('きのう、');
+  await toLook(page);
+  await press(page, '変更を公開する');
+  await expect(page.locator('#sent')).toContainText('検査しています');
+  expect(server.sent).toHaveLength(1);
+});
+
+test('公開した写真の一覧を読めなくても、写真がないとは言わない', async ({
+  page,
+}) => {
+  // page のほうが、open で決めた返事より先に答える
+  await page.route('**/blog/pictures.json', (route) => route.abort());
+  await open(page);
+  await page.locator('#posts').getByRole('link').click();
+  await toLook(page);
+  await expect(look(page)).toContainText('赤い傘');
+  await expect(look(page)).not.toContainText('写真が見つかりません');
 });

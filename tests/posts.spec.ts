@@ -289,6 +289,20 @@ test.describe('ログインした本人', () => {
     expect(other.status).toBe(200);
     await finish(request, other.commit);
 
+    // 手で置いた画像は、使わなくなっても消えない
+    for (const slug of ['hand', 'hand-again']) {
+      const sent = await send(request, 'POST', {
+        fields: write(['rain.webp'], slug),
+      });
+      expect(sent.status).toBe(200);
+      await finish(request, sent.commit);
+      const { version } = await find(request, slug);
+      const gone = await send(request, 'DELETE', {
+        base: { id: slug, version },
+      });
+      await finish(request, gone.commit);
+    }
+
     // two は、どの記事からも消えたので、ファイルも消える。one は other が使っている
     const { version } = await find(request, 'photos');
     const edit = await send(request, 'POST', {

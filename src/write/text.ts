@@ -50,7 +50,9 @@ export interface PhotoInText {
 
 export const photoLine = ({ name, alt, caption }: PhotoInText) => {
   const title = caption && ` "${caption.replace(/[\\"&]/g, '\\$&')}"`;
-  return `![${alt.replace(/[\\`*_~[\]<&]/g, '\\$&')}](./${name}${title})`;
+  // ` は、サイトを作るときに文字化けする
+  const text = alt.replaceAll('`', '').replace(/[\\*_~[\]<&]/g, '\\$&');
+  return `![${text}](./${name}${title})`;
 };
 
 const unescape = (text = '') => text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
