@@ -6,11 +6,11 @@ export default defineConfig({
   integrations: [react()],
   env: {
     schema: {
-      // 公開日に default を true にする。検索結果に載り、見本がすべて消える
+      // false にすると、検索結果に載らず、見本も出る
       PUBLISHED: envField.boolean({
         context: 'server',
         access: 'public',
-        default: false,
+        default: true,
       }),
     },
   },
