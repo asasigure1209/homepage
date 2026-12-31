@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
+import { getFileInfo } from 'prettier';
 import { withoutBody } from './article.mjs';
 
 const built = '.vercel/output';
@@ -39,6 +40,16 @@ function brokenLinks(dir) {
       .map((href) => `${file} → ${href}`),
   );
 }
+
+test('書く画面が作ったファイルは、書き方の検査で止めない', async () => {
+  // 書く画面は、引用符などを Prettier のとおりには書かない
+  for (const folder of globSync('src/content/*')) {
+    const { ignored } = await getFileInfo(`${folder}/new.md`, {
+      ignorePath: '.prettierignore',
+    });
+    assert.ok(ignored, `${folder} が .prettierignore にない`);
+  }
+});
 
 test('公開前の版に、リンク切れがない', () => {
   assert.deepEqual(brokenLinks(`${built}/static`), []);

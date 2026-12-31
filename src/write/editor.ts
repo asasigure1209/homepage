@@ -15,6 +15,7 @@ import { toFile } from './file';
 import { drawLists, loadPosts, posts } from './lists';
 import { problem, say } from './notice';
 import {
+  bodyMax,
   isSection,
   nameOf,
   sectionNames,
@@ -36,12 +37,20 @@ const publishButton = find<HTMLButtonElement>('publish');
 
 publishButton.addEventListener('click', () => {
   if (!opened) return;
-  const { fields } = opened;
+  const { section, fields } = opened;
   const missing = [title, body].find((input) => !input.value.trim());
   if (missing) {
     look(false);
     problem(`${missing.ariaLabel}がまだありません。`);
     return missing.focus();
+  }
+  const max = bodyMax[section];
+  if (fields.body.length > max) {
+    look(false);
+    problem(
+      `${body.ariaLabel}は${max.toLocaleString()}字までです。いまは${fields.body.length.toLocaleString()}字あります。`,
+    );
+    return body.focus();
   }
   if (!fields.kind.trim()) {
     problem('分類を決めると、公開できます。');
@@ -77,11 +86,16 @@ const act = (id: string, work: (draft: Draft) => unknown) =>
 act('copy', async ({ section, fields }) => {
   try {
     await navigator.clipboard.writeText(
-      toFile(section, fields, fields.date || today()),
+      // お気に入りのファイルは、改行が記号になっていて、貼り戻せない
+      section === 'blog'
+        ? toFile(section, fields, fields.date || today())
+        : `${fields.title}\n\n${fields.body}`,
     );
     say('原稿をコピーしました');
   } catch {
-    problem('コピーできませんでした。本文を長押しして選んでください。');
+    problem(
+      `コピーできませんでした。${body.ariaLabel}を長押しして選んでください。`,
+    );
   }
 });
 act('discard', async (draft) => {

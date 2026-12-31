@@ -4,5 +4,5 @@ package-lock.json
 .claude/rules/pstack-models.md
 test-results/
 playwright-report/
-src/content/blog/
+src/content/
 tests/drawing.md

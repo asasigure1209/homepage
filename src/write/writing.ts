@@ -1,7 +1,7 @@
 import { find, make } from './dom';
 import { opened, saveDraft, type Draft } from './drafts';
 import { problem, say } from './notice';
-import { bodyMax, type Fields } from './post';
+import type { Fields } from './post';
 import { drawPreview } from './preview';
 import {
   afterEnter,
@@ -177,7 +177,6 @@ export function fillPaper({ section, fields }: Draft) {
     section === 'blog'
       ? 'ここに書く\n\n行の頭を「・」にすると箇条書き、「＃」と空白にすると見出しになります。'
       : '好きな理由を書く\n\n一覧には、1行目だけが出ます。';
-  body.maxLength = bodyMax[section];
   find('tools').hidden = section !== 'blog';
   title.value = fields.title;
   body.value = fields.body;

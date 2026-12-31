@@ -20,9 +20,15 @@ const { title, date, kind, description, art, sample } = favorite.data;
 
 <Site title={`${title} | asasigure`} description={description}>
   <Favorite {title} {date} {kind} {description} {art} {sample} />
-  <div class="section">
+  <div class="section back">
     <Edit section="favorites" id={favorite.id}>
       <Button href="/favorites/">お気に入りの一覧に戻る</Button>
     </Edit>
   </div>
 </Site>
+
+<style>
+  .back > :global(*) {
+    justify-items: start;
+  }
+</style>

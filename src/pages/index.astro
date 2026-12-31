@@ -74,7 +74,7 @@ const label = ({ from, date }: (typeof updates)[number]) =>
         heading="h3"
         eyebrow={label(latest)}
         title={latest.data.title}
-        description={latest.data.description}
+        description={latest.data.description.split('\n')[0]}
       >
         {'image' in latest.data ? (
           <Image

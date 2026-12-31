@@ -245,6 +245,36 @@ test('公開したお気に入りを、直して消せる', async ({ page }) => 
   ]);
 });
 
+test('好きな理由が長すぎるときは、切らずに知らせる', async ({ page }) => {
+  const server = await open(page, {
+    hash: '#favorites-rain',
+    posts: [favorite],
+  });
+  const reason = page.getByLabel('好きな理由');
+  await reason.fill('あ'.repeat(1001));
+  await toLook(page);
+  await press(page, '変更を公開する');
+  await expect(page.getByRole('alert')).toContainText(
+    '1,000字までです。いまは1,001字',
+  );
+  await expect(reason).toBeFocused();
+  await expect(reason).toHaveValue('あ'.repeat(1001));
+  expect(server.asked).toEqual([]);
+});
+
+test('お気に入りの原稿は、改行のある、そのままの文でコピーする', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, { hash: '#favorites-rain', posts: [favorite] });
+  await more(page, '原稿をコピー');
+  await expect(page.getByText('原稿をコピーしました')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    '長ぐつ\n\n水たまりに入れます。\nかかとが減りません。',
+  );
+});
+
 test('「とくに好きなもの」が4つあると、もう選べない', async ({ page }) => {
   const plain = (id: string, best: boolean): Post => ({
     ...favorite,
