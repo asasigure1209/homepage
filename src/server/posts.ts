@@ -2,11 +2,15 @@ import { parseFrontmatter } from '@astrojs/internal-helpers/frontmatter';
 import { artNames } from '../art/shapes';
 import { toFile } from '../write/file';
 import {
+  BEST_MAX,
   emptyFields,
+  sectionNames,
+  sections,
   today,
   type Fields,
   type Post,
   type Refusal,
+  type Section,
   type Sent,
   type Version,
 } from '../write/post';
@@ -14,7 +18,7 @@ import { firstParagraph } from '../write/text';
 import { render } from './render';
 import { isBusy, readFolder, submit, type Snapshot } from './repository';
 
-const FOLDER = 'src/content/blog';
+const folderOf = (section: Section) => `src/content/${section}`;
 
 /** 頼まれたことを、分かっている理由で断る */
 export class Refused extends Error {
@@ -23,22 +27,32 @@ export class Refused extends Error {
   }
 }
 
-function fromFile(id: string, text: string) {
+function fromFile(section: Section, id: string, text: string) {
   const { frontmatter, content } = parseFrontmatter(text);
   const { title, date, kind, description, art, ...keep } = frontmatter;
+  const common = {
+    title: String(title ?? ''),
+    kind: String(kind ?? ''),
+    art: artNames.includes(art) ? art : emptyFields.art,
+    date: day(date),
+    slug: id,
+  };
+  if (section === 'favorites') {
+    const { best, ...rest } = keep;
+    const body = String(description ?? '').trim();
+    const fields = { ...emptyFields, ...common, body, best: best === true };
+    return { fields, keep: rest };
+  }
   const body = content.trim();
   const fields: Fields = {
-    title: String(title ?? ''),
+    ...emptyFields,
+    ...common,
     body,
-    kind: String(kind ?? ''),
     // 本文から作ったままの説明文は、本文を直したときに付いてくるようにする
     description:
       description === firstParagraph(body) || description === title
         ? ''
         : String(description ?? ''),
-    art: artNames.includes(art) ? art : emptyFields.art,
-    date: day(date),
-    slug: id,
   };
   return { fields, keep };
 }
@@ -52,16 +66,20 @@ const idOf = (name: string) => name.replace(/\.md$/, '');
 const fileOf = ({ files }: Snapshot, id: string) =>
   files.find(({ name }) => name === `${id}.md`);
 
-export async function listPosts(): Promise<Post[]> {
-  const { files } = await readFolder(FOLDER);
+async function listSection(section: Section): Promise<Post[]> {
+  const { files } = await readFolder(folderOf(section));
   return files
     .map(({ name, version, text }) => ({
+      section,
       id: idOf(name),
       version,
-      fields: fromFile(idOf(name), text).fields,
+      fields: fromFile(section, idOf(name), text).fields,
     }))
     .sort((a, b) => b.fields.date.localeCompare(a.fields.date));
 }
+
+export const listPosts = async () =>
+  (await Promise.all(sections.map(listSection))).flat();
 
 /** 空いている URL の名前。書いた人が決めたものは、勝手に変えない */
 function newId({ files }: Snapshot, { slug }: Fields, date: string) {
@@ -80,51 +98,78 @@ function newId({ files }: Snapshot, { slug }: Fields, date: string) {
  * すでにそのとおりなら、新しいコミットは作らず、いまの main を返す
  */
 
-/** 記事を出す。base があれば、その記事を直す */
-export async function publish(fields: Fields, base?: Version): Promise<Sent> {
-  // 画像のファイルは、まだ送れない。このまま出すと、サイトを作るときに止まる
-  const { localImages } = await render(fields.body);
-  if (localImages.length) throw new Refused('no-image');
-  const now = await readFolder(FOLDER);
-  return base ? revise(now, fields, base) : add(now, fields);
+/** 記事かお気に入りを出す。base があれば、それを直す */
+export async function publish(
+  section: Section,
+  fields: Fields,
+  base?: Version,
+): Promise<Sent> {
+  if (section === 'blog') {
+    // 画像のファイルは、まだ送れない。このまま出すと、サイトを作るときに止まる
+    const { localImages } = await render(fields.body);
+    if (localImages.length) throw new Refused('no-image');
+  }
+  const now = await readFolder(folderOf(section));
+  return base ? revise(section, now, fields, base) : add(section, now, fields);
 }
 
-function add(now: Snapshot, fields: Fields) {
+function add(section: Section, now: Snapshot, fields: Fields) {
   const date = fields.date || today();
-  const text = toFile(fields, date);
+  const text = toFile(section, fields, date);
   const same = now.files.find((file) => file.text === text);
   if (same) return { id: idOf(same.name), commit: now.commit };
   const id = newId(now, fields, date);
-  return send(now, id, text, `記事 ${id} を出す`);
+  if (fields.best) checkBest(section, now, id);
+  return send(section, now, id, text, '出す');
 }
 
-function revise(now: Snapshot, fields: Fields, { id, version }: Version) {
+function revise(
+  section: Section,
+  now: Snapshot,
+  fields: Fields,
+  { id, version }: Version,
+) {
   const file = fileOf(now, id);
   if (!file) throw new Refused('changed');
-  const before = fromFile(id, file.text);
-  const text = toFile(fields, before.fields.date, before.keep);
+  const before = fromFile(section, id, file.text);
+  const text = toFile(section, fields, before.fields.date, before.keep);
   if (file.text === text) return { id, commit: now.commit };
   // 開いたあとに、別の所で変わっている。上書きしない
   if (file.version !== version) throw new Refused('changed');
-  return send(now, id, text, `記事 ${id} を直す`);
+  if (fields.best && !before.fields.best) checkBest(section, now, id);
+  return send(section, now, id, text, '直す');
 }
 
-export async function remove({ id, version }: Version): Promise<Sent> {
-  const now = await readFolder(FOLDER);
+/** 「とくに好きなもの」に、id を足せるか */
+function checkBest(section: Section, { files }: Snapshot, id: string) {
+  const others = files.filter(
+    ({ name, text }) =>
+      idOf(name) !== id && fromFile(section, idOf(name), text).fields.best,
+  );
+  if (others.length >= BEST_MAX) throw new Refused('too-many');
+}
+
+export async function remove(
+  section: Section,
+  { id, version }: Version,
+): Promise<Sent> {
+  const now = await readFolder(folderOf(section));
   const file = fileOf(now, id);
   if (!file) return { id, commit: now.commit };
   if (file.version !== version) throw new Refused('changed');
-  return send(now, id, undefined, `記事 ${id} を消す`);
+  return send(section, now, id, undefined, '消す');
 }
 
-// message に題名を入れない。[skip ci] や @名前 があると、GitHub が反応してしまう
+// メッセージに題名を入れない。[skip ci] や @名前 があると、GitHub が反応してしまう
 async function send(
+  section: Section,
   now: Snapshot,
   id: string,
   text: string | undefined,
-  message: string,
+  work: '出す' | '直す' | '消す',
 ): Promise<Sent> {
   if (await isBusy()) throw new Refused('busy');
-  const path = `${FOLDER}/${id}.md`;
+  const path = `${folderOf(section)}/${id}.md`;
+  const message = `${sectionNames[section]} ${id} を${work}`;
   return { id, commit: await submit(now, path, text, message) };
 }

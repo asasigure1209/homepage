@@ -12,7 +12,7 @@ import {
 } from './drafts';
 import { drawLists, loadPosts } from './lists';
 import { news, problem, reasonOf, refusals, say, signIn } from './notice';
-import { nameOf } from './post';
+import { nameOf, sectionNames } from './post';
 
 // 公開と削除を頼み、終わるまで見届ける
 
@@ -22,7 +22,7 @@ let following: ReturnType<typeof setTimeout>;
 
 /** 公開か削除を頼む */
 export async function send(draft: Draft, removes: boolean) {
-  const { fields, base } = draft;
+  const { section, fields, base } = draft;
   // 返事の前に画面が閉じても、送ったことを忘れない
   draft.sent = { removes, at: Date.now() };
   saveDraft(draft);
@@ -31,7 +31,9 @@ export async function send(draft: Draft, removes: boolean) {
   say('送っています');
   problem();
   try {
-    const answer = removes ? await remove(base!) : await publish(fields, base);
+    const answer = removes
+      ? await remove(section, base!)
+      : await publish(section, fields, base);
     draft.sent = { removes, at: Date.now(), answer };
     saveDraft(draft);
     if (opened === draft) location.hash = '';
@@ -90,8 +92,8 @@ async function followOne({ key }: Draft, sent: Delivery) {
     if (sent.removes) news(`${name}を削除しました。`);
     else {
       news(`${name}を公開しました。`, {
-        href: `/blog/${id}/`,
-        label: '記事を見る',
+        href: `/${draft.section}/${id}/`,
+        label: `${sectionNames[draft.section]}を見る`,
       });
     }
     return loadPosts();

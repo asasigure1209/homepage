@@ -23,7 +23,7 @@ export function drawPreview(delay = 600) {
     if (!opened) return;
     let html;
     try {
-      html = await fetchPreview(opened.fields);
+      html = await fetchPreview(opened.section, opened.fields);
     } catch (error) {
       if (order !== asked) return;
       problem(refusals[reasonOf(error)], error);

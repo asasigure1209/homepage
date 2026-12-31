@@ -1,10 +1,10 @@
 ---
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
-import Scene from '../../art/Scene.astro';
+import Favorite from '../../components/Favorite.astro';
 import Site from '../../layouts/Site.astro';
-import { Button, Lead } from '../../sigureni';
-import { fullDate } from '../../date';
+import { Button } from '../../sigureni';
 import { getEntries } from '../../site';
+import Edit from '../../write/Edit.astro';
 
 export const getStaticPaths = (async () =>
   (await getEntries('favorites')).map((favorite) => ({
@@ -14,38 +14,15 @@ export const getStaticPaths = (async () =>
 
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
-const { title, date, kind, description, art, sample } =
-  Astro.props.favorite.data;
+const { favorite } = Astro.props;
+const { title, date, kind, description, art, sample } = favorite.data;
 ---
 
 <Site title={`${title} | asasigure`} description={description}>
-  <div class="top">
-    <Lead
-      kind={kind}
-      title={title}
-      note={`${fullDate(date)}に記録${sample ? '・見本' : ''}`}
-    >
-      <Scene slot="scene" name={art} />
-      <span slot="description" class="lines">
-        {description}
-      </span>
-    </Lead>
-  </div>
+  <Favorite {title} {date} {kind} {description} {art} {sample} />
   <div class="section">
-    <Button href="/favorites/">お気に入りの一覧に戻る</Button>
+    <Edit section="favorites" id={favorite.id}>
+      <Button href="/favorites/">お気に入りの一覧に戻る</Button>
+    </Edit>
   </div>
 </Site>
-
-<style>
-  .top {
-    margin-top: var(--space-16);
-  }
-  .lines {
-    white-space: pre-line;
-  }
-  @media (min-width: 720px) {
-    .top {
-      margin-top: var(--space-40);
-    }
-  }
-</style>

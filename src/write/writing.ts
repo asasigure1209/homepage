@@ -1,7 +1,7 @@
 import { find, make } from './dom';
-import { opened, saveDraft } from './drafts';
+import { opened, saveDraft, type Draft } from './drafts';
 import { problem, say } from './notice';
-import type { Fields } from './post';
+import { bodyMax, type Fields } from './post';
 import { drawPreview } from './preview';
 import {
   afterEnter,
@@ -16,6 +16,9 @@ import {
 
 export const title = find<HTMLInputElement>('title');
 export const body = find<HTMLTextAreaElement>('body');
+
+/** 好きな理由は、書式のない文 */
+const isMarkdown = () => opened?.section === 'blog';
 
 /** 書いたことを、開いている原稿に入れて残す */
 export function change(patch: Partial<Fields>) {
@@ -124,6 +127,7 @@ body.addEventListener('input', (event) => {
   undone = [];
   if (
     !isComposing &&
+    isMarkdown() &&
     /^insert(LineBreak|Paragraph)$/.test(inputType) &&
     body.selectionStart === body.selectionEnd
   ) {
@@ -146,6 +150,7 @@ body.addEventListener('beforeinput', (event) => {
 body.addEventListener('keydown', (event) => {
   if (event.isComposing || !(event.metaKey || event.ctrlKey)) return;
   const key = event.key.toLowerCase();
+  if (key !== 'z' && !isMarkdown()) return;
   const work = {
     b: () => edit(bold),
     k: () => edit(insertLink),
@@ -166,7 +171,14 @@ title.addEventListener('keydown', (event) => {
 });
 
 /** 開いた原稿を、書く所に出す */
-export function fillPaper(fields: Fields) {
+export function fillPaper({ section, fields }: Draft) {
+  body.ariaLabel = section === 'blog' ? '本文' : '好きな理由';
+  body.placeholder =
+    section === 'blog'
+      ? 'ここに書く\n\n行の頭を「・」にすると箇条書き、「＃」と空白にすると見出しになります。'
+      : '好きな理由を書く\n\n一覧には、1行目だけが出ます。';
+  body.maxLength = bodyMax[section];
+  find('tools').hidden = section !== 'blog';
   title.value = fields.title;
   body.value = fields.body;
   past = [];

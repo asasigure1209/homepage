@@ -1,4 +1,4 @@
-import { expect, hasPosts, test } from './test';
+import { expect, hasFavorites, hasPosts, test } from './test';
 
 test('入り口からブログの記事を開き、一覧に戻れる', async ({ page }) => {
   test.skip(!hasPosts, '記事が1つもない');
@@ -21,6 +21,7 @@ test('入り口からブログの記事を開き、一覧に戻れる', async ({
 test('狭い画面では、三本線のメニューに今いるページが示される', async ({
   page,
 }) => {
+  test.skip(!hasFavorites, 'お気に入りが1つもない');
   await page.setViewportSize({ width: 719, height: 800 });
   await page.goto('/favorites/');
   await expect(page.getByRole('banner').getByRole('switch')).toBeHidden();
@@ -33,6 +34,7 @@ test('狭い画面では、三本線のメニューに今いるページが示�
 test('広い画面では、行き先と明るさの切り替えが三本線なしで並ぶ', async ({
   page,
 }) => {
+  test.skip(!hasFavorites, 'お気に入りが1つもない');
   await page.setViewportSize({ width: 744, height: 1133 });
   await page.goto('/favorites/');
   await expect(

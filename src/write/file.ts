@@ -1,4 +1,4 @@
-import type { Fields } from './post';
+import type { Fields, Section } from './post';
 import { firstParagraph, tidy } from './text';
 
 export const describe = ({ description, body }: Fields) =>
@@ -6,6 +6,7 @@ export const describe = ({ description, body }: Fields) =>
 
 /** GitHub に置く Markdown のファイル。書く画面が扱わない項目は、keep に入れて残す */
 export function toFile(
+  section: Section,
   fields: Fields,
   date: string,
   keep: Record<string, unknown> = {},
@@ -15,14 +16,20 @@ export function toFile(
     title: fields.title.trim(),
     date,
     kind: fields.kind.trim(),
-    // 絵やコードだけの記事には、最初の段落がない
-    description: describe(fields) || fields.title.trim(),
+    // 絵やコードだけの記事には、最初の段落がない。
+    // お気に入りには本文がなく、好きな理由が説明文になる
+    description:
+      section === 'blog'
+        ? describe(fields) || fields.title.trim()
+        : fields.body.trim(),
     art: fields.art,
+    ...(section === 'favorites' && fields.best && { best: true }),
   };
   // JSON の書き方は、そのまま YAML として読める。date だけは、日付として読ませる
   const lines = Object.entries(front).map(
     ([key, value]) =>
       `${key}: ${key === 'date' ? value : JSON.stringify(value)}`,
   );
-  return `---\n${lines.join('\n')}\n---\n\n${tidy(fields.body)}\n`;
+  const top = `---\n${lines.join('\n')}\n---\n`;
+  return section === 'blog' ? `${top}\n${tidy(fields.body)}\n` : top;
 }

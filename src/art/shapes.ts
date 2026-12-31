@@ -58,3 +58,18 @@ export const sceneNames = ['after-rain', 'puddle', 'sigureni'] as const;
 /** 記事とお気に入りに付けられる絵。Scene が大きく、Cover が小さく描く */
 export const artNames = [...sceneNames, ...shapeNames] as const;
 export type ArtName = (typeof artNames)[number];
+
+/** 絵を選ぶときに出す名前 */
+export const artLabels: Record<ArtName, string> = {
+  'after-rain': '雨上がり',
+  puddle: '水たまり',
+  sigureni: 'しぐれ煮',
+  book: '本',
+  umbrella: '傘',
+  drink: '飲みもの',
+  music: '音楽',
+  nature: '植物',
+  game: 'ゲーム',
+  gavel: '木づち',
+  shaver: 'シェーバー',
+};

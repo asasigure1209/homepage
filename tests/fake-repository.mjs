@@ -6,7 +6,6 @@ import { createHash, createPublicKey, createVerify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const { GITHUB_CLIENT_ID, GITHUB_PRIVATE_KEY } = process.env;
-const FOLDER = 'src/content/blog';
 const REPO = '/repos/asasigure1209/homepage';
 
 const hash = (value) =>
@@ -27,9 +26,13 @@ function addCommit(tree, parents, message, date = new Date()) {
   return sha;
 }
 
-// サイトにある記事が増えても減っても、検査が変わらないように、決まった1本から始める
+// サイトの中身が増えても減っても、検査が変わらないように、決まった1つずつから始める
 const files = {
-  [`${FOLDER}/drawing.md`]: readFileSync('tests/drawing.md', 'utf8'),
+  'src/content/blog/drawing.md': readFileSync('tests/drawing.md', 'utf8'),
+  'src/content/favorites/umbrella.md': readFileSync(
+    'tests/favorite.md',
+    'utf8',
+  ),
 };
 refs.set('heads/main', addCommit(addTree(files), [], '初め'));
 process.env.VERCEL_GIT_COMMIT_SHA = refs.get('heads/main');

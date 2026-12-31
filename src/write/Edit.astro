@@ -1,0 +1,36 @@
+---
+// 公開したページの下のボタン。書く画面にログインした端末にだけ、入り口を足す
+import type { Section } from './post';
+
+interface Props {
+  section: Section;
+  id: string;
+}
+
+const { section, id } = Astro.props;
+---
+
+<div class="actions" data-edit={`${section}-${id}`}>
+  <slot />
+</div>
+
+<script>
+  // 直せるかどうかは、サーバーが確かめる
+  import { isOwnersDevice } from './device';
+
+  const actions = document.querySelector<HTMLElement>('[data-edit]');
+  if (actions && isOwnersDevice()) {
+    const link = document.createElement('a');
+    link.className = 'sig-button label';
+    link.href = `/write/#${actions.dataset.edit}`;
+    link.textContent = '編集する';
+    actions.append(link);
+  }
+</script>
+
+<style>
+  .actions {
+    display: grid;
+    gap: var(--space-12);
+  }
+</style>

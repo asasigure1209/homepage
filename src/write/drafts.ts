@@ -1,14 +1,15 @@
-import type { Fields, Sent, Version } from './post';
+import type { Fields, Section, Sent, Version } from './post';
 import { emptyFields } from './post';
 
 // 下書きは、書いている端末の中（localStorage）にだけ置く
 
 export interface Draft {
   key: string;
+  section: Section;
   fields: Fields;
   /** 最後に書いた時刻。まだ何も書いていなければ 0 */
   updatedAt: number;
-  /** 公開している記事を直しているとき、その記事 */
+  /** 公開しているものを直しているとき、その版 */
   base?: Version;
   /** 公開か削除を頼んで、終わるのを待っているとき。その間は書き直せない */
   sent?: Delivery;
@@ -37,8 +38,13 @@ const unsaved = new Set<string>();
 function read(text: string | null): Draft | undefined {
   try {
     const draft = JSON.parse(text ?? '') as Draft;
-    // 項目があとから増えても、前に書いた下書きを開けるようにする
-    return { ...draft, fields: { ...emptyFields, ...draft.fields } };
+    // 項目があとから増えても、前に書いた下書きを開けるようにする。
+    // section がないのは、記事しか書けなかったころの下書き
+    return {
+      ...draft,
+      section: draft.section ?? 'blog',
+      fields: { ...emptyFields, ...draft.fields },
+    };
   } catch {
     return;
   }
@@ -108,8 +114,13 @@ export function giveBack(draft: Draft) {
 }
 
 /** まだ残していない、新しい下書き */
-export const newDraft = (fields = emptyFields, base?: Version): Draft => ({
+export const newDraft = (
+  section: Section,
+  fields = emptyFields,
+  base?: Version,
+): Draft => ({
   key: crypto.randomUUID(),
+  section,
   fields: { ...fields },
   updatedAt: 0,
   base,

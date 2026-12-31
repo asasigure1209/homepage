@@ -10,6 +10,7 @@ const statuses: Record<Refusal, number> = {
   invalid: 400,
   'no-image': 400,
   taken: 409,
+  'too-many': 409,
   changed: 409,
   busy: 409,
   unreachable: 502,

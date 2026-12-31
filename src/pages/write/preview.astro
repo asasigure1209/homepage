@@ -1,10 +1,11 @@
 ---
 // 書く画面の「見た目の確認」。送られてきた原稿を、公開したときと同じ見た目にして返す
 import Article from '../../components/Article.astro';
+import Favorite from '../../components/Favorite.astro';
 import Base from '../../layouts/Base.astro';
 import { isOwner } from '../../server/auth';
 import { render } from '../../server/render';
-import { today } from '../../write/post';
+import { isSection, today } from '../../write/post';
 
 export const prerender = false;
 
@@ -13,20 +14,23 @@ if (!isOwner(cookies)) return new Response(null, { status: 401 });
 if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) {
   return new Response(null, { status: 404 });
 }
-const { title, body, kind, date } = await request.json();
-const { html } = await render(String(body));
+const { section, fields } = await request.json();
+if (!isSection(section)) return new Response(null, { status: 400 });
+const { body, kind, art } = fields;
+const title = fields.title || '無題';
+const date = new Date(fields.date || today());
 response.headers.set('cache-control', 'private, no-store');
 ---
 
 <Base title="見た目の確認" description="" hidden>
   <main>
-    <Article
-      title={title || '無題'}
-      kind={kind}
-      date={new Date(date || today())}
-    >
-      <Fragment set:html={html} />
-    </Article>
+    {section === 'blog' ? (
+      <Article {title} {kind} {date}>
+        <Fragment set:html={(await render(String(body))).html} />
+      </Article>
+    ) : (
+      <Favorite {title} {kind} {date} {art} description={body} />
+    )}
   </main>
 </Base>
 

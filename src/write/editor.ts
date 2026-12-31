@@ -14,7 +14,14 @@ import {
 import { toFile } from './file';
 import { drawLists, loadPosts, posts } from './lists';
 import { problem, say } from './notice';
-import { nameOf, today } from './post';
+import {
+  isSection,
+  nameOf,
+  sectionNames,
+  sections,
+  today,
+  type Section,
+} from './post';
 import { clearPreview, drawPreview, look } from './preview';
 import { closeSettings, openSettings } from './settings';
 import { body, fillPaper, title } from './writing';
@@ -67,9 +74,11 @@ const act = (id: string, work: (draft: Draft) => unknown) =>
     if (opened) void work(opened);
   });
 
-act('copy', async ({ fields }) => {
+act('copy', async ({ section, fields }) => {
   try {
-    await navigator.clipboard.writeText(toFile(fields, fields.date || today()));
+    await navigator.clipboard.writeText(
+      toFile(section, fields, fields.date || today()),
+    );
     say('原稿をコピーしました');
   } catch {
     problem('コピーできませんでした。本文を長押しして選んでください。');
@@ -79,7 +88,7 @@ act('discard', async (draft) => {
   const yes = draft.base
     ? await makeSure(
         '直した所を取り消しますか',
-        '公開している記事は、そのまま残ります。',
+        `公開している${sectionNames[draft.section]}は、そのまま残ります。`,
         '取り消す',
       )
     : await makeSure(
@@ -113,23 +122,30 @@ more.addEventListener('beforetoggle', () => {
 
 /** URL の # のあとから、開く原稿を決める */
 function wanted(): Draft | undefined {
-  const [, type, id] = /^#(draft|post)-([\w-]+)$/.exec(location.hash) ?? [];
+  const [, type, id] = /^#([a-z]+)-([\w-]+)$/.exec(location.hash) ?? [];
   if (type === 'draft') {
     if (opened?.key === id) return opened;
     const draft = drafts.get(id);
     return draft?.sent ? undefined : draft;
   }
-  if (type !== 'post') return;
-  const drafted = [...drafts.values()].find(({ base }) => base?.id === id);
+  if (!isSection(type)) return;
+  const drafted = [...drafts.values()].find(
+    ({ section, base }) => section === type && base?.id === id,
+  );
   if (drafted) return drafted.sent ? undefined : drafted;
-  const post = posts?.find((post) => post.id === id);
-  return post && newDraft(post.fields, { id: post.id, version: post.version });
+  const post = posts?.find((post) => post.section === type && post.id === id);
+  return (
+    post && newDraft(type, post.fields, { id: post.id, version: post.version })
+  );
 }
 
 function fillDesk() {
   if (!opened) return;
-  fillPaper(opened.fields);
+  fillPaper(opened);
+  const name = sectionNames[opened.section];
   publishButton.textContent = opened.base ? '変更を公開する' : '公開する';
+  find('settings').textContent = `${name}の設定`;
+  find('remove').textContent = `${name}を削除する`;
 }
 
 /** 何も書いていない新しい原稿は、残さない */
@@ -140,7 +156,13 @@ function leave({ key, base, fields }: Draft) {
 function route() {
   const next = wanted();
   // 開いている原稿を、書いたものごと作り直さない
-  if (next?.base && next.base.id === opened?.base?.id) return;
+  if (
+    next?.base &&
+    next.base.id === opened?.base?.id &&
+    next.section === opened.section
+  ) {
+    return;
+  }
   if (next && next === opened) return;
   const left = opened;
   if (left) leave(left);
@@ -164,14 +186,18 @@ function route() {
   drawPreview(0);
 }
 
-find('new').addEventListener('click', () => {
-  const draft = newDraft();
+function start(section: Section) {
+  find('new-menu').hidePopover();
+  const draft = newDraft(section);
   drafts.set(draft.key, draft);
   location.hash = `draft-${draft.key}`;
   route();
   // 押した流れのまま移ると、スマホのキーボードも一緒に出る
   title.focus();
-});
+}
+for (const section of sections) {
+  find(`new-${section}`).addEventListener('click', () => start(section));
+}
 find('back').addEventListener('click', () => {
   location.hash = '';
 });

@@ -5,6 +5,7 @@ import Site from '../../layouts/Site.astro';
 import Article from '../../components/Article.astro';
 import { Button } from '../../sigureni';
 import { getEntries } from '../../site';
+import Edit from '../../write/Edit.astro';
 
 export const getStaticPaths = (async () => {
   const posts = await getEntries('blog');
@@ -41,32 +42,14 @@ const { Content } = await render(post);
           )}
         </nav>
       )}
-      <div class="actions" data-post={post.id}>
+      <Edit section="blog" id={post.id}>
         <Button href="/blog/">記事の一覧に戻る</Button>
-      </div>
+      </Edit>
     </footer>
   </Article>
 </Site>
 
-<script>
-  // 書く画面にログインした端末にだけ、入り口を出す。直せるかどうかは、サーバーが確かめる
-  import { isOwnersDevice } from '../../write/device';
-
-  const actions = document.querySelector<HTMLElement>('[data-post]');
-  if (actions && isOwnersDevice()) {
-    const link = document.createElement('a');
-    link.className = 'sig-button label';
-    link.href = `/write/#post-${actions.dataset.post}`;
-    link.textContent = '編集する';
-    actions.append(link);
-  }
-</script>
-
 <style>
-  .actions {
-    display: grid;
-    gap: var(--space-12);
-  }
   footer {
     display: grid;
     gap: var(--space-24);

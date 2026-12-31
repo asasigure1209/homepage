@@ -1,4 +1,12 @@
-import type { Fields, Post, Progress, Refusal, Sent, Version } from './post';
+import type {
+  Fields,
+  Post,
+  Progress,
+  Refusal,
+  Section,
+  Sent,
+  Version,
+} from './post';
 
 // 書く画面から、サーバーに頼む
 
@@ -40,16 +48,16 @@ const answer = async <T>(...asked: Parameters<typeof ask>): Promise<T> =>
 
 export const fetchPosts = () => answer<Post[]>('/api/posts');
 
-export const publish = (fields: Fields, base?: Version) =>
-  answer<Sent>('/api/posts', 'POST', { fields, base });
+export const publish = (section: Section, fields: Fields, base?: Version) =>
+  answer<Sent>('/api/posts', 'POST', { section, fields, base });
 
-export const remove = (base: Version) =>
-  answer<Sent>('/api/posts', 'DELETE', { base });
+export const remove = (section: Section, base: Version) =>
+  answer<Sent>('/api/posts', 'DELETE', { section, base });
 
 export const fetchProgress = async (commit: string) =>
   (await answer<{ progress: Progress }>(`/api/posts/progress?commit=${commit}`))
     .progress;
 
 /** 公開したときと同じ見た目のページ */
-export const fetchPreview = (fields: Fields) =>
-  ask('/write/preview', 'POST', fields);
+export const fetchPreview = (section: Section, fields: Fields) =>
+  ask('/write/preview', 'POST', { section, fields });
