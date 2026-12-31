@@ -5,14 +5,16 @@ import { PICTURE_SIDE_MAX } from '../write/post.ts';
 // 位置情報などの撮影情報は、公開のリポジトリに入れると履歴に残る。知っている部分だけでできた写真しか通さない
 
 export interface Picture {
-  bytes: Uint8Array;
+  bytes: Uint8Array<ArrayBuffer>;
   extension: 'webp' | 'jpg';
 }
 
 type Size = [width: number, height: number];
 
 /** 撮影情報のない、大きすぎない写真なら、その種類を返す */
-export function checkPicture(bytes: Uint8Array): Picture | undefined {
+export function checkPicture(
+  bytes: Uint8Array<ArrayBuffer>,
+): Picture | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (const [extension, measure] of [
     ['webp', measureWebp],

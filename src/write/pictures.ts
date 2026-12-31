@@ -1,7 +1,8 @@
+import { section } from './section';
 import type { Shrunk } from './shrink';
 
 // まだ出していない写真の画像。localStorage には入りきらないので、IndexedDB に置く。
-// 題名などは、ほかの下書きと同じ drafts.ts が持つ。key は下書きと同じ
+// 題名や本文は、drafts.ts が持つ。key は、写真のページでは下書きと同じ、記事の中の写真ではファイル名
 
 export interface Picture extends Pick<Shrunk, 'blob' | 'width' | 'height'> {
   key: string;
@@ -51,6 +52,9 @@ function show(picture: Picture) {
   pictures.set(picture.key, { ...picture, small: url, large: url });
 }
 
+/** 写真のページと記事は、同じ所に置く。もう一方のものには触らない */
+const isMine = ({ key }: Picture) => key.includes('.') === (section === 'blog');
+
 export const pictureOf = (key: string) => pictures.get(key);
 
 /** 足した順に並べる。画像のないものは、そのまま */
@@ -61,7 +65,7 @@ export const byAdded = (a: { key: string }, b: { key: string }) =>
 export async function loadPictures(inUse: (key: string) => boolean) {
   try {
     const all: Picture[] = await done((await store('readonly')).getAll());
-    for (const picture of all) {
+    for (const picture of all.filter(isMine)) {
       if (inUse(picture.key)) show(picture);
       // 足している途中の、ほかのタブのものは消さない
       else if (Date.now() - picture.at > DAY) {
@@ -98,12 +102,14 @@ export function forgetPicture(key: string) {
   unsaved.delete(key);
 }
 
-/** 公開している写真の画像。id ごと */
+/** 公開している写真の画像。写真のページなら id ごと、記事の中の写真ならファイル名ごと */
 let published: Record<string, Shown> = {};
 
 export async function loadPublished() {
   try {
-    const response = await fetch('/photo/pictures.json', { cache: 'no-cache' });
+    const response = await fetch(`/${section}/pictures.json`, {
+      cache: 'no-cache',
+    });
     if (response.ok) published = await response.json();
   } catch {
     // 画像がなくても、題名などは直せる

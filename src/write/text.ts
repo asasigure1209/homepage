@@ -34,6 +34,27 @@ export function tidy(text: string): string {
     .trim();
 }
 
+/** 写真だけの行 */
+const photoPattern =
+  /^\s*!\[((?:\\.|[^\\\]])*)\]\(\.\/([\w.-]+)(?:\s+"((?:\\.|[^\\"])*)")?\)\s*$/;
+
+/** 本文に入れる写真 */
+export interface PhotoInText {
+  /** 記事と同じフォルダに置く、画像のファイル名 */
+  name: string;
+  /** 写っているものの説明。画像を見られない人に読み上げられる */
+  alt: string;
+  /** 写真の下に出る添え書き */
+  caption: string;
+}
+
+export const photoLine = ({ name, alt, caption }: PhotoInText) => {
+  const title = caption && ` "${caption.replace(/[\\"&]/g, '\\$&')}"`;
+  return `![${alt.replace(/[\\`*_~[\]<&]/g, '\\$&')}](./${name}${title})`;
+};
+
+const unescape = (text = '') => text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+
 /** 一覧や、共有したときに出る説明文。本文の最初の段落から作る */
 export function firstParagraph(body: string): string {
   let code = false;
@@ -41,7 +62,8 @@ export function firstParagraph(body: string): string {
   for (const line of tidy(body).split('\n')) {
     if (fence.test(line)) code = !code;
     else if (code) continue;
-    else if (line.trim()) blocks.at(-1)!.push(line.trim());
+    else if (line.trim() && !photoPattern.test(line))
+      blocks.at(-1)!.push(line.trim());
     else blocks.push([]);
   }
   const text = blocks
@@ -163,6 +185,46 @@ export function insertLink({ value, start, end }: Selection): Selection {
     start: pickUrl ? urlAt : labelAt,
     end: pickUrl ? urlAt + url.length : labelAt + label.length,
   };
+}
+
+const lineAt = (value: string, at: number) => {
+  const start = value.lastIndexOf('\n', at - 1) + 1;
+  const next = value.indexOf('\n', at);
+  return { start, end: next < 0 ? value.length : next };
+};
+
+/** カーソルのある行の写真 */
+export function photoAt({ value, end: at }: Selection) {
+  const { start, end } = lineAt(value, at);
+  const found = photoPattern.exec(value.slice(start, end));
+  if (!found) return;
+  const [, alt, name, caption] = found;
+  return { name, alt: unescape(alt), caption: unescape(caption) };
+}
+
+/**
+ * 写真の行を入れて、その下の空いた行にカーソルを置く。文の途中なら、その行のあとに入れる。
+ * カーソルが写真の行にあれば、入れ替える。photo がなければ、その行を消す
+ */
+export function putPhoto(
+  selection: Selection,
+  photo: PhotoInText | undefined,
+): Selection {
+  const { value, end: at } = selection;
+  const line = lineAt(value, at);
+  const isPhoto = Boolean(photoAt(selection));
+  const from = isPhoto || at === line.start ? line.start : line.end;
+  const to = isPhoto ? line.end : from;
+  // 前後を1行ずつ空ける。続けて書くと、写真と文が同じ段落になる
+  const before = value.slice(0, from).replace(/\s+$/, '');
+  const after = value.slice(to).replace(/^\s*\n/, '');
+  const lead = [before, photo && photoLine(photo)]
+    .filter(Boolean)
+    .map((text) => `${text}\n\n`)
+    .join('');
+  const caret = lead.length;
+  const gap = photo && after.trim() ? '\n\n' : '';
+  return { value: lead + gap + after, start: caret, end: caret };
 }
 
 /** コードにする。1行の途中なら短い印、それ以外は囲みにする */

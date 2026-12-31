@@ -4,6 +4,9 @@ import {
   afterEnter,
   firstParagraph,
   insertLink,
+  photoAt,
+  photoLine,
+  putPhoto,
   tidy,
   toggleAround,
   toggleCode,
@@ -89,4 +92,50 @@ test('リンクとコードを入れる', () => {
   );
   assert.equal(shown(toggleCode(at('|'))), '```\n|\n```\n\n');
   assert.equal(shown(toggleCode(at('a|'))), 'a\n\n```\n|\n```\n\n');
+});
+
+const rain = { name: 'photo-1.webp', alt: '', caption: '' };
+const line = '![](./photo-1.webp)';
+
+test('写真は、前後を空けた1行で入る', () => {
+  const put = (text, photo = rain) => shown(putPhoto(at(text), photo));
+  assert.equal(put('|'), `${line}\n\n|`);
+  // 文の途中なら、その行のあと
+  assert.equal(put('あ|い\n\u3000う'), `あい\n\n${line}\n\n|\n\n\u3000う`);
+  // 続けて入れると、入れた順に並ぶ
+  assert.equal(
+    put(`あ\n\n${line}\n\n|\n\nう`, { ...rain, name: '2.jpg' }),
+    `あ\n\n${line}\n\n![](./2.jpg)\n\n|\n\nう`,
+  );
+  assert.equal(put('|あ'), `${line}\n\n|\n\nあ`);
+  // 写真の行なら、入れ替わる。外すと、行ごと消える
+  const text = `あ\n\n![](.|/photo-1.webp)\n\nう`;
+  assert.equal(
+    put(text, { ...rain, caption: '雨' }),
+    `あ\n\n![](./photo-1.webp "雨")\n\n|\n\nう`,
+  );
+  assert.equal(shown(putPhoto(at(text))), 'あ\n\n|う');
+});
+
+test('写真の説明と添え書きは、どんな文字でも元に戻る', () => {
+  for (const text of [
+    '雨',
+    'a "b" [c](d) \\',
+    '&amp; <b> *強* `x` ~~',
+    '\\"',
+  ]) {
+    const photo = { ...rain, alt: text, caption: text };
+    assert.deepEqual(photoAt(at(`${photoLine(photo)}|`)), photo);
+  }
+  for (const text of [
+    '|あ',
+    '![](https://example.com/a.png)|',
+    `あ ${line}|`,
+  ]) {
+    assert.equal(photoAt(at(text)), undefined);
+  }
+});
+
+test('写真のすぐ下に続けて書いても、説明文は本文から作る', () => {
+  assert.equal(firstParagraph(`${line}\n雨の日。`), '雨の日。');
 });

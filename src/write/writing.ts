@@ -29,11 +29,22 @@ export function change(patch: Partial<Fields>) {
 let past: Selection[] = [];
 /** 戻しすぎたときに、やり直すための控え */
 let undone: Selection[] = [];
-const current = (): Selection => ({
+export const current = (): Selection => ({
   value: body.value,
   start: body.selectionStart,
   end: body.selectionEnd,
 });
+/** 窓を開いて閉じると、カーソルが先頭に戻る。離れたときの所に置き直す */
+let left: Selection | undefined;
+body.addEventListener('blur', () => (left = current()));
+document.addEventListener(
+  'close',
+  () => {
+    if (left?.value !== body.value) return;
+    body.setSelectionRange(left.start, left.end);
+  },
+  true,
+);
 function remember() {
   if (past.at(-1)?.value !== body.value) past.push(current());
   if (past.length > 200) past.shift();
@@ -68,7 +79,8 @@ function put({ value, start, end }: Selection) {
   change({ body: value });
 }
 
-function edit(work: (selection: Selection) => Selection) {
+/** 本文を書き替える。「元に戻す」で戻せる */
+export function edit(work: (selection: Selection) => Selection) {
   remember();
   undone = [];
   put(work(current()));
@@ -102,17 +114,16 @@ const tools: [string, () => void][] = [
   ['元に戻す', undo],
   ['やり直す', redo],
 ];
-find('tools').append(
-  ...tools.map(([name, work]) => {
-    const button = make('button', 'body', name) as HTMLButtonElement;
-    button.type = 'button';
-    // 押しても、本文からカーソルを離さない。離すと、スマホのキーボードが閉じる
-    button.addEventListener('pointerdown', (event) => event.preventDefault());
-    button.addEventListener('mousedown', (event) => event.preventDefault());
-    button.addEventListener('click', work);
-    return button;
-  }),
-);
+export function toolButton(name: string, work: () => void) {
+  const button = make('button', 'body', name) as HTMLButtonElement;
+  button.type = 'button';
+  // 押しても、本文からカーソルを離さない。離すと、スマホのキーボードが閉じる
+  button.addEventListener('pointerdown', (event) => event.preventDefault());
+  button.addEventListener('mousedown', (event) => event.preventDefault());
+  button.addEventListener('click', work);
+  return button;
+}
+find('tools').append(...tools.map(([name, work]) => toolButton(name, work)));
 
 let pause: ReturnType<typeof setTimeout>;
 body.addEventListener('input', (event) => {

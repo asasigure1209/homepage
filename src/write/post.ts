@@ -85,12 +85,32 @@ export const emptyFields: Fields = {
 /** 「とくに好きなもの」に出せる数 */
 export const BEST_MAX = 4;
 
-/** 1回にまとめて出せる写真の数 */
+/** 1回にまとめて出せる写真の数。記事の中の写真も同じ */
 export const PICTURES_MAX = 8;
 /** 写真の長い辺 */
 export const PICTURE_SIDE_MAX = 1920;
 /** 写真1枚の容量。Vercel が1回に受け取れるのは 4.5MB まで */
 export const PICTURE_BYTES_MAX = 500_000;
+
+/**
+ * 記事に入れる写真のファイル名。中身から決まるので、同じ写真は同じ名前になる。
+ * 公開する前に本文に書けて、もう一度送っても増えない
+ */
+export async function pictureName(
+  bytes: Uint8Array<ArrayBuffer>,
+  extension: 'webp' | 'jpg',
+) {
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  const text = [...new Uint8Array(hash).subarray(0, 6)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+  return `photo-${text}.${extension}`;
+}
+
+/** 本文に書いてある、書く画面で入れた写真の名前 */
+export const pictureNames = (body: string) => [
+  ...new Set(body.match(/photo-[0-9a-f]{12}\.(webp|jpg)/g)),
+];
 
 /** body に書ける文字数 */
 export const bodyMax: Record<Section, number> = {

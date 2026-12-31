@@ -52,8 +52,20 @@ const answer = async <T>(...asked: Parameters<typeof ask>): Promise<T> =>
 export const fetchPosts = (section: Section) =>
   answer<Post[]>(`/api/posts?section=${section}`);
 
-export const publish = (section: Section, fields: Fields, base?: Version) =>
-  answer<Sent>('/api/posts', 'POST', { section, fields, base });
+/** pictures は、記事の本文に新しく入れた写真 */
+export function publish(
+  section: Section,
+  fields: Fields,
+  base?: Version,
+  pictures: Blob[] = [],
+) {
+  const post = { section, fields, base };
+  if (!pictures.length) return answer<Sent>('/api/posts', 'POST', post);
+  const form = new FormData();
+  form.append('post', JSON.stringify(post));
+  for (const picture of pictures) form.append('picture', picture);
+  return answer<Sent>('/api/posts', 'POST', form);
+}
 
 /** 新しい写真を、1回でまとめて出す */
 export function publishPhotos(photos: { fields: Fields; picture: Blob }[]) {

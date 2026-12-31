@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test';
-import { emptyFields, type Fields } from '../src/write/post';
+import { emptyFields, pictureName, type Fields } from '../src/write/post';
 import { cleanPhoto, phonePhoto } from './pictures';
 import { expect, test } from './test';
 import { giveSession, OWNER } from './session';
@@ -153,7 +153,7 @@ test.describe('ログインした本人', () => {
     for (const query of ['', '?section=sigureni', '?section=../config']) {
       expect((await request.get(`/api/posts${query}`)).status()).toBe(400);
     }
-    // 画像のファイルはまだ送れないので、出すとサイトを作れなくなる
+    // 写真がないまま出すと、サイトを作れなくなる
     expect(
       await send(request, 'POST', { fields: post({ body: '![傘](./a.jpg)' }) }),
     ).toEqual({ status: 400, refusal: 'no-image' });
@@ -232,6 +232,86 @@ test.describe('ログインした本人', () => {
       id,
       commit: gone.commit,
     });
+  });
+
+  test('写真の入った記事を出し、使わなくなった写真を消せる', async ({
+    page,
+  }) => {
+    const { request } = page;
+    const colors = ['#123456', '#654321'];
+    const photos = await Promise.all(colors.map(cleanPhoto));
+    const [one, two] = await Promise.all(
+      photos.map((bytes) => pictureName(new Uint8Array(bytes), 'webp')),
+    );
+    const write = (names: string[], slug: string) =>
+      post({
+        title: slug,
+        slug,
+        body: names.map((name) => `![](./${name})`).join('\n\n'),
+      });
+    const sendForm = async (data: unknown, pictures: Buffer[]) => {
+      const multipart = new FormData();
+      multipart.append('post', JSON.stringify(data));
+      for (const bytes of pictures) {
+        multipart.append('picture', new Blob([new Uint8Array(bytes)]));
+      }
+      const headers = { origin };
+      const answer = await request.post('/api/posts', { multipart, headers });
+      return { status: answer.status(), ...(await answer.json()) };
+    };
+    const section = 'blog';
+    const fields = write([one, two], 'photos');
+
+    // 足りない写真、撮影情報のある写真、多すぎる写真は断る
+    const refused = (refusal: string) => ({ status: 400, refusal });
+    const [first] = photos;
+    expect(await sendForm({ section, fields }, [first])).toEqual(
+      refused('no-image'),
+    );
+    expect(
+      await sendForm({ section, fields }, [
+        await phonePhoto({ width: 90, height: 60 }),
+      ]),
+    ).toEqual(refused('bad-picture'));
+    expect(await sendForm({ section, fields }, Array(9).fill(first))).toEqual(
+      refused('invalid'),
+    );
+
+    const sent = await sendForm({ section, fields }, photos);
+    expect(sent).toMatchObject({ status: 200, id: 'photos' });
+    expect((await finish(request, sent.commit)).at(-1)).toBe('live');
+    expect(await sendForm({ section, fields }, photos)).toEqual(sent);
+
+    // もうある写真は、送らなくてもよい
+    const other = await send(request, 'POST', {
+      fields: write([one], 'other'),
+    });
+    expect(other.status).toBe(200);
+    await finish(request, other.commit);
+
+    // two は、どの記事からも消えたので、ファイルも消える。one は other が使っている
+    const { version } = await find(request, 'photos');
+    const edit = await send(request, 'POST', {
+      fields: { ...fields, body: '写真を外した' },
+      base: { id: 'photos', version },
+    });
+    expect(edit.status).toBe(200);
+    await finish(request, edit.commit);
+    const isKept = async (name: string) =>
+      (await send(request, 'POST', { fields: write([name], 'probe') }))
+        .refusal !== 'no-image';
+    expect(await isKept(two)).toBe(false);
+    const still = await send(request, 'POST', {
+      fields: write([one], 'third'),
+    });
+    expect(still.status).toBe(200);
+    await finish(request, still.commit);
+    for (const id of ['third', 'other']) {
+      const { version } = await find(request, id);
+      const gone = await send(request, 'DELETE', { base: { id, version } });
+      await finish(request, gone.commit);
+    }
+    expect(await isKept(one)).toBe(false);
   });
 
   test('URL の名前は、決めたとおりか、空いているものになる', async ({

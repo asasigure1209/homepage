@@ -102,6 +102,15 @@ const { title, date, kind, sample } = Astro.props;
     height: auto;
     border-radius: var(--radius-l);
   }
+  /* 縦長の写真は、画面に収まる大きさにする。読めないブラウザでは、幅いっぱいに出る */
+  @supports (width: calc(1px * attr(width type(<number>)))) {
+    article :global(img[width][height]) {
+      width: min(
+        attr(width px),
+        calc(80vh * attr(width type(<number>)) / attr(height type(<number>)))
+      );
+    }
+  }
   article > :global(figure > svg) {
     display: block;
     width: 100%;

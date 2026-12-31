@@ -76,7 +76,7 @@ const doing = ({ removes, answer }: Delivery) =>
       : '検査しています';
 
 /** 返事を待つ時間（client.ts）より、少し長く */
-const answerWithin = section === 'photo' ? 3.5 : 1.5;
+const answerWithin = section === 'favorites' ? 1.5 : 3.5;
 /** 終わったかどうかを、もう待っても分からない */
 const isStuck = ({ at, answer }: Delivery) =>
   Date.now() - at > (answer ? 30 : answerWithin) * minute;
@@ -186,7 +186,7 @@ export async function loadPosts() {
   try {
     [posts] = await Promise.all([
       fetchPosts(section),
-      section === 'photo' && loadPublished(),
+      section !== 'favorites' && loadPublished(),
     ]);
   } catch (error) {
     const reason = reasonOf(error);

@@ -11,7 +11,7 @@ import {
 import { closeDesk, freezeDesk } from './frame';
 import { drawLists, loadPosts } from './lists';
 import { news, problem, reasonOf, refusals, say, signIn } from './notice';
-import { nameOf, sectionNames, type Sent } from './post';
+import { nameOf, pictureNames, sectionNames, type Sent } from './post';
 import { byAdded, forgetPicture } from './pictures';
 import { section } from './section';
 
@@ -109,9 +109,9 @@ async function followOne(commit: string) {
   const name = namesOf(set);
   const { removes, answer } = set[0].sent!;
   if (progress === 'live') {
-    for (const { key } of set) {
+    for (const { key, fields } of set) {
       dropDraft(key);
-      forgetPicture(key);
+      [key, ...pictureNames(fields.body)].forEach(forgetPicture);
     }
     if (removes) news(`${name}を削除しました。`);
     else {

@@ -1,6 +1,7 @@
 import type { APIContext, APIRoute } from 'astro';
-import type { Refusal } from '../write/post';
+import { PICTURE_BYTES_MAX, type Refusal } from '../write/post';
 import { isOwner } from './auth';
+import { checkPicture } from './picture';
 import { Refused } from './posts';
 import { canSave } from './repository';
 
@@ -49,9 +50,30 @@ export const forOwner =
     }
   };
 
+/** フォームで送られてきた、picture の画像 */
+export const readPictures = (form: FormData) =>
+  Promise.all(form.getAll('picture').map(readPicture));
+
+async function readPicture(file: FormDataEntryValue) {
+  if (typeof file === 'string' || file.size > PICTURE_BYTES_MAX) {
+    throw new Refused('bad-picture');
+  }
+  const picture = checkPicture(new Uint8Array(await file.arrayBuffer()));
+  if (!picture) throw new Refused('bad-picture');
+  return picture;
+}
+
 /** 送られてきた JSON。読めなければ断る */
-export async function readBody({ request }: APIContext) {
-  const body: unknown = await request.json().catch(() => undefined);
+export function parse(text: unknown) {
+  let body: unknown;
+  try {
+    body = JSON.parse(String(text));
+  } catch {
+    throw new Refused('invalid');
+  }
   if (typeof body !== 'object' || body === null) throw new Refused('invalid');
   return body as Record<string, unknown>;
 }
+
+export const readBody = async ({ request }: APIContext) =>
+  parse(await request.text());

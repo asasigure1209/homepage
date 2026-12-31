@@ -14,8 +14,11 @@ let later: ReturnType<typeof setTimeout>;
 
 /** 開いているものの、公開したときの見た目を頼む。開いていなければ undefined */
 let source: () => Promise<string> | undefined = () => undefined;
-export const previewFrom = (ask: typeof source) => {
+/** 届いた見た目に、端末の中にある画像を入れる */
+let dress: (page: Document) => void = () => {};
+export const previewFrom = (ask: typeof source, fill = dress) => {
   source = ask;
+  dress = fill;
 };
 
 export function drawPreview(delay = 600) {
@@ -46,6 +49,7 @@ const theme = () => document.documentElement.dataset.theme;
 function showPreview(html: string) {
   const shown = preview.contentDocument?.querySelector('main');
   const next = new DOMParser().parseFromString(html, 'text/html');
+  dress(next);
   if (shown) {
     // 同じ画像は、読み直すとちらつくので、いまのものを使う
     for (const image of next.querySelectorAll('img[src]')) {

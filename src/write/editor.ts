@@ -1,3 +1,4 @@
+import { fillImages, unsentPictures } from './attach';
 import { fetchPreview, publish, remove } from './client';
 import { follow, send } from './delivery';
 import { rememberDevice } from './device';
@@ -16,7 +17,15 @@ import { toFile } from './file';
 import { beforeMenu, closeDesk, makeSure, onMenu, showDesk } from './frame';
 import { drawLists, loadPosts, posts } from './lists';
 import { problem, say } from './notice';
-import { bodyMax, nameOf, sectionNames, today } from './post';
+import { loadPictures } from './pictures';
+import {
+  bodyMax,
+  nameOf,
+  pictureNames,
+  PICTURES_MAX,
+  sectionNames,
+  today,
+} from './post';
 import { clearPreview, drawPreview, look, previewFrom } from './preview';
 import { section } from './section';
 import { closeSettings, openSettings } from './settings';
@@ -45,6 +54,14 @@ publishButton.addEventListener('click', () => {
     );
     return body.focus();
   }
+  const pictures = unsentPictures(fields.body);
+  if (pictures.length > PICTURES_MAX) {
+    look(false);
+    problem(
+      `一度に出せる新しい写真は${PICTURES_MAX}枚までです。いまは${pictures.length}枚あります。残りは、公開したあとに足せます。`,
+    );
+    return body.focus();
+  }
   if (!fields.kind.trim()) {
     problem('分類を決めると、公開できます。');
     openSettings();
@@ -54,7 +71,9 @@ publishButton.addEventListener('click', () => {
   void send({
     set: [draft],
     removes: false,
-    ask: async () => [await publish(section, draft.fields, draft.base)],
+    ask: async () => [
+      await publish(section, draft.fields, draft.base, pictures),
+    ],
     isOpen: () => opened === draft,
   });
 });
@@ -179,7 +198,17 @@ find('new').addEventListener('click', () => {
   title.focus();
 });
 addEventListener('hashchange', route);
-onDraftsChanged(section, (key) => {
+/** 端末にある、記事の中の写真を読む */
+const readPictures = async () =>
+  section === 'blog' &&
+  loadPictures((name) =>
+    [...drafts.values()].some(({ fields }) =>
+      pictureNames(fields.body).includes(name),
+    ),
+  );
+
+onDraftsChanged(section, async (key) => {
+  await readPictures();
   if (!opened) {
     drawLists();
     // 別のタブで、公開が終わったかもしれない
@@ -194,12 +223,17 @@ onDraftsChanged(section, (key) => {
   fillDesk();
 });
 
-previewFrom(() => opened && fetchPreview(section, opened.fields));
+previewFrom(() => opened && fetchPreview(section, opened.fields), fillImages);
 
 rememberDevice(true);
 // 端末が空きを作るときに、下書きを消さないように頼む
 void navigator.storage?.persist?.();
 loadDrafts(section);
+await readPictures();
 route();
-void loadPosts().then(route);
+void loadPosts().then(() => {
+  route();
+  // 公開した記事の写真は、あとから届く
+  drawPreview(0);
+});
 void follow();

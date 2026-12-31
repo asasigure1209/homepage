@@ -153,6 +153,53 @@ const offered = isBlog
   </form>
 </dialog>
 
+<input type="file" id="pick" accept="image/*" hidden />
+<dialog class="sig-dialog" id="photo-dialog" aria-labelledby="photo-name">
+  <form method="dialog">
+    {/* はじめに欄を選ぶと、スマホのキーボードが写真を隠す */}
+    <h2 class="title" id="photo-name" tabindex="-1" autofocus></h2>
+    <img id="photo-image" alt="" />
+    <p class="caption" id="photo-caution">
+      顔、車のナンバー、住所の分かるものはありませんか。公開すると、消しても履歴に残ります。
+    </p>
+    <label class="sig-field body">
+      写真の下に出す添え書き
+      <input
+        class="sig-field__input input"
+        id="photo-caption"
+        maxlength="200"
+        placeholder="なくてもよい"
+        autocomplete="off"
+      />
+    </label>
+    <details>
+      <summary class="body">読み上げ用の説明</summary>
+      <label class="sig-field body">
+        写っているものの説明
+        <input
+          class="sig-field__input input"
+          id="photo-alt"
+          maxlength="300"
+          autocomplete="off"
+        />
+        <span class="caption sig-muted">
+          画像を見られない人に読み上げられます。なくてもよいです。
+        </span>
+      </label>
+    </details>
+    <Button variant="primary" type="submit" value="put" id="photo-put" />
+    <Button type="submit" value="below" id="photo-below">
+      この下に写真を足す
+    </Button>
+    <Button variant="danger" type="submit" value="remove" id="photo-remove">
+      本文から外す
+    </Button>
+    <Button type="submit" value="">
+      やめる
+    </Button>
+  </form>
+</dialog>
+
 <script>
   import './editor';
 </script>
@@ -268,7 +315,27 @@ const offered = isBlog
     margin: 0;
     accent-color: var(--ink);
   }
-  #sure form {
-    gap: var(--space-12);
+  #photo-dialog form {
+    gap: var(--space-16);
+  }
+  #photo-name {
+    outline: none;
+  }
+  summary {
+    display: list-item;
+    padding-block: var(--space-8);
+    cursor: pointer;
+  }
+  #photo-image {
+    display: block;
+    justify-self: center;
+    /* 高さを 30vh までにしても、縦横の比を保つ。--ratio は幅 ÷ 高さ */
+    width: min(100%, calc(30vh * var(--ratio)));
+    height: auto;
+    border-radius: var(--radius-m);
+    background: var(--surface-tint);
+  }
+  #photo-caution {
+    color: var(--ink-soft);
   }
 </style>
