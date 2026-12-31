@@ -1,0 +1,62 @@
+---
+// 1枚の写真。公開するページと、書く画面の見た目の確認の両方が使う
+import { fullDate } from '../date';
+
+interface Props {
+  title: string;
+  /** ひとこと。なくてもよい */
+  description: string;
+  date?: Date;
+  /** 幅 ÷ 高さ */
+  ratio: number;
+}
+
+const { title, description, date, ratio } = Astro.props;
+---
+
+<figure class:list={{ tall: ratio < 1.25 }} style={`--ratio: ${ratio}`}>
+  <slot name="image" />
+  <figcaption>
+    <h1 class="title">{title}</h1>
+    {description && <p class="lines reading sig-soft">{description}</p>}
+    {date && <p class="caption sig-muted">{fullDate(date)}</p>}
+    <slot />
+  </figcaption>
+</figure>
+
+<style>
+  figure {
+    margin-top: var(--space-16);
+  }
+  figure > :global(img) {
+    display: block;
+    width: min(100%, calc(70vh * var(--ratio)));
+    height: auto;
+    margin-inline: auto;
+    border-radius: var(--radius-l);
+    background: var(--surface-tint);
+  }
+  figcaption {
+    display: grid;
+    gap: var(--space-8);
+    padding-top: var(--space-24);
+  }
+  .lines {
+    white-space: pre-line;
+  }
+  @media (min-width: 720px) {
+    figure {
+      margin-top: var(--space-40);
+    }
+    .tall {
+      display: flex;
+      align-items: center;
+      gap: var(--space-64);
+    }
+    .tall > :global(img) {
+      flex: none;
+      width: min(52%, calc(70vh * var(--ratio)));
+      margin: 0;
+    }
+  }
+</style>

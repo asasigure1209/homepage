@@ -11,6 +11,8 @@ export const refusals: Record<Refusal, string> = {
   invalid: '公開できない内容が入っています。設定を見直してください。',
   'no-image':
     '本文に、画像のファイルへのリンクがあります。写真はまだ載せられないので、外すと公開できます。',
+  'bad-picture':
+    '写真を受け取れませんでした。その写真を外して、もう一度足してください。',
   taken: 'そのURLの名前は、もう使われています。設定で変えてください。',
   'too-many': `「とくに好きなもの」は${BEST_MAX}つまでです。ほかのどれかを外すか、設定でこれを外すと、公開できます。`,
   changed:
@@ -26,16 +28,17 @@ export const reasonOf = (error: unknown): Refusal => {
 
 export const signIn = { href: '/write/', label: 'ログインし直す' };
 
-/** 一覧の上に出す知らせ */
-export function news(text: string, link?: { href: string; label: string }) {
+/** 一覧の上に出す知らせ。text がなければ消す */
+export function news(text?: string, link?: { href: string; label: string }) {
   const box = find('news');
+  box.hidden = !text;
+  if (!text) return;
   box.replaceChildren(make('p', 'body', text));
   if (link) {
     const anchor = make('a', 'body', link.label);
     anchor.setAttribute('href', link.href);
     box.append(anchor);
   }
-  box.hidden = false;
 }
 
 /** 書く所の上に出す、困ったことの知らせ。text がなければ消す */

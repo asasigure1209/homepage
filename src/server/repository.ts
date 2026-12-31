@@ -1,4 +1,4 @@
-import { createPrivateKey, createSign } from 'node:crypto';
+import { createHash, createPrivateKey, createSign } from 'node:crypto';
 import { GITHUB_CLIENT_ID, GITHUB_PRIVATE_KEY } from 'astro:env/server';
 
 // サイトの中身を置いてある GitHub のリポジトリを、GitHub App として読み書きする
@@ -98,6 +98,8 @@ export interface Snapshot {
   commit: string;
   tree: string;
   files: File[];
+  /** .md のほかのファイルの、名前と版 */
+  others: Map<string, string>;
 }
 
 /** main の、folder のすぐ下にある .md のファイル */
@@ -144,12 +146,19 @@ export async function readFolder(folder: string): Promise<Snapshot> {
   if (!main || errors) {
     throw new Error(`main を読めない: ${JSON.stringify(errors)}`);
   }
+  // ファイルをすべて消すと、フォルダもなくなる
+  const entries = main.file?.object.entries ?? [];
+  const isText = ({ name }: Entry) => name.endsWith('.md');
   return {
     commit: main.oid,
     tree: main.tree.oid,
-    // ファイルをすべて消すと、フォルダもなくなる
-    files: (main.file?.object.entries ?? [])
-      .filter(({ name }) => name.endsWith('.md'))
+    others: new Map(
+      entries
+        .filter((entry) => !isText(entry))
+        .map(({ name, oid }) => [name, oid]),
+    ),
+    files: entries
+      .filter(isText)
       .map(({ name, oid, object: { text, isTruncated } }) => {
         if (typeof text !== 'string' || isTruncated) {
           throw new Error(`${folder}/${name} を、終わりまで読めない`);
@@ -183,27 +192,45 @@ export async function isBusy(): Promise<boolean> {
   return running.includes(true);
 }
 
+/** 変えるファイル。content がなければ消す */
+export interface Change {
+  path: string;
+  content?: string | Uint8Array;
+}
+
+/** 中身から決まる、Git での版 */
+export const versionOf = (content: Uint8Array) =>
+  createHash('sha1')
+    .update(`blob ${content.length}\0`)
+    .update(content)
+    .digest('hex');
+
+type Made = { sha: string };
+
+async function toEntry({ path, content }: Change) {
+  const entry = { path, mode: '100644', type: 'blob' };
+  if (content === undefined) return { ...entry, sha: null };
+  if (typeof content === 'string') return { ...entry, content };
+  // 文字でないものは、先に預けておく
+  const { sha } = await call<Made>('POST', `${REPO}/git/blobs`, {
+    content: Buffer.from(content).toString('base64'),
+    encoding: 'base64',
+  });
+  return { ...entry, sha };
+}
+
 /**
- * ファイルを1つ変えて、検査に出す。text がなければ消す。
+ * ファイルの変更を、1つのコミットにまとめて検査に出す。
  * 検査に通ると、CI（.github/workflows/ci.yml）が main に入れる
  */
 export async function submit(
   { commit: parent, tree: base }: Snapshot,
-  path: string,
-  text: string | undefined,
+  changes: Change[],
   message: string,
 ): Promise<string> {
-  type Made = { sha: string };
   const tree = await call<Made>('POST', `${REPO}/git/trees`, {
     base_tree: base,
-    tree: [
-      {
-        path,
-        mode: '100644',
-        type: 'blob',
-        ...(text === undefined ? { sha: null } : { content: text }),
-      },
-    ],
+    tree: await Promise.all(changes.map(toEntry)),
   });
   const commit = await call<Made>('POST', `${REPO}/git/commits`, {
     message,

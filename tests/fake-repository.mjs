@@ -11,6 +11,16 @@ const REPO = '/repos/asasigure1209/homepage';
 const hash = (value) =>
   createHash('sha1').update(JSON.stringify(value)).digest('hex');
 
+/** Git と同じ、ファイルの版 */
+const versionOf = (content) => {
+  const bytes = Buffer.from(content);
+  return createHash('sha1')
+    .update(`blob ${bytes.length}\0`)
+    .update(bytes)
+    .digest('hex');
+};
+
+const blobs = new Map();
 const trees = new Map();
 const commits = new Map();
 const refs = new Map();
@@ -33,6 +43,8 @@ const files = {
     'tests/favorite.md',
     'utf8',
   ),
+  'src/content/photo/pond.md': readFileSync('tests/photo.md', 'utf8'),
+  'src/content/photo/pond.jpg': Buffer.from('画像'),
 };
 refs.set('heads/main', addCommit(addTree(files), [], '初め'));
 process.env.VERCEL_GIT_COMMIT_SHA = refs.get('heads/main');
@@ -46,7 +58,9 @@ function advance(branch) {
   const { tree, parents, message } = commits.get(sha);
   if (message.includes('[skip ci]')) return;
   const main = refs.get('heads/main');
-  const text = Object.values(trees.get(tree)).join();
+  const text = Object.values(trees.get(tree))
+    .filter((content) => typeof content === 'string')
+    .join();
   if (parents[0] === main && !text.includes('検査に落ちる')) {
     refs.set('heads/main', sha);
   }
@@ -96,8 +110,9 @@ export function answerForRepository(path, { method, headers, body }) {
     );
     const entries = inFolder.map(([name, text]) => ({
       name: name.slice(sent.variables.folder.length + 1),
-      oid: hash(text),
-      object: { text },
+      oid: versionOf(text),
+      // 文字でないものは、本物も中身を返さない
+      object: { text: typeof text === 'string' ? text : null },
     }));
     const file = entries.length ? { object: { entries } } : null;
     return Response.json({
@@ -112,10 +127,19 @@ export function answerForRepository(path, { method, headers, body }) {
   const [, kind, rest] = new RegExp(
     `^${REPO}/(git/[a-z-]+|compare)/?(.*)$`,
   ).exec(path);
+  if (kind === 'git/blobs') {
+    const bytes = Buffer.from(sent.content, sent.encoding);
+    blobs.set(versionOf(bytes), bytes);
+    return made({ sha: versionOf(bytes) });
+  }
   if (kind === 'git/trees') {
     const next = { ...trees.get(sent.base_tree) };
     for (const { path, content, sha } of sent.tree) {
-      if (sha === null) delete next[path];
+      if (sha === null) {
+        // 本物は、ないものを消そうとすると断る
+        if (!(path in next)) return new Response(null, { status: 422 });
+        delete next[path];
+      } else if (sha) next[path] = blobs.get(sha);
       else next[path] = content;
     }
     return made({ sha: addTree(next) });

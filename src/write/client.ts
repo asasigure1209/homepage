@@ -17,13 +17,16 @@ export class RefusedByServer extends Error {
 }
 
 async function ask(path: string, method = 'GET', body?: unknown) {
+  const isForm = body instanceof FormData;
   let response, text;
   try {
     response = await fetch(path, {
       method,
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
+      // フォームの content-type は、ブラウザが付ける
+      headers: isForm ? {} : { 'content-type': 'application/json' },
+      body: isForm ? body : JSON.stringify(body),
+      // 写真は、電波が弱いと時間がかかる
+      signal: AbortSignal.timeout(isForm ? 180_000 : 60_000),
     });
     // 返事の途中で切れることもある
     text = await response.text();
@@ -52,6 +55,16 @@ export const fetchPosts = (section: Section) =>
 export const publish = (section: Section, fields: Fields, base?: Version) =>
   answer<Sent>('/api/posts', 'POST', { section, fields, base });
 
+/** 新しい写真を、1回でまとめて出す */
+export function publishPhotos(photos: { fields: Fields; picture: Blob }[]) {
+  const form = new FormData();
+  for (const { fields, picture } of photos) {
+    form.append('fields', JSON.stringify(fields));
+    form.append('picture', picture);
+  }
+  return answer<Sent[]>('/api/photos', 'POST', form);
+}
+
 export const remove = (section: Section, base: Version) =>
   answer<Sent>('/api/posts', 'DELETE', { section, base });
 
@@ -62,3 +75,12 @@ export const fetchProgress = async (commit: string) =>
 /** 公開したときと同じ見た目のページ */
 export const fetchPreview = (section: Section, fields: Fields) =>
   ask('/write/preview', 'POST', { section, fields });
+
+export interface PhotoToShow {
+  fields: Fields;
+  width: number;
+  height: number;
+}
+
+export const fetchPhotoPreview = (photos: PhotoToShow[]) =>
+  ask('/write/preview', 'POST', { section: 'photo', photos });

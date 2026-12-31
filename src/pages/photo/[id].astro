@@ -1,10 +1,11 @@
 ---
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import { getImage, Image } from 'astro:assets';
+import Photo from '../../components/Photo.astro';
 import Site from '../../layouts/Site.astro';
 import { Button } from '../../sigureni';
-import { fullDate } from '../../date';
 import { getEntries } from '../../site';
+import Edit from '../../write/Edit.astro';
 
 export const getStaticPaths = (async () => {
   const photos = await getEntries('photo');
@@ -23,7 +24,6 @@ type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
 const { photo, previous, next } = Astro.props;
 const { title, date, description, image, alt } = photo.data;
-const ratio = image.width / image.height;
 const card = await getImage({
   src: image,
   width: 1200,
@@ -33,36 +33,38 @@ const card = await getImage({
 });
 ---
 
-<Site title={`${title} | asasigure`} description={description} image={card.src}>
-  <figure class:list={{ tall: ratio < 1.25 }} style={`--ratio: ${ratio}`}>
+<Site
+  title={`${title} | asasigure`}
+  description={description || title}
+  image={card.src}
+>
+  <Photo {title} {description} {date} ratio={image.width / image.height}>
     <Image
+      slot="image"
       src={image}
       alt={alt}
       widths={[480, 960, 1440, 1920]}
       sizes="(min-width: 1008px) 960px, 100vw"
       priority
     />
-    <figcaption>
-      <h1 class="title">{title}</h1>
-      <p class="reading sig-soft">{description}</p>
-      {date && <p class="caption sig-muted">{fullDate(date)}</p>}
-      <div class="turn">
-        {next !== photo && (
-          <>
-            <Button href={previous.href} data-key="ArrowLeft">
-              前の写真
-            </Button>
-            <Button href={next.href} data-key="ArrowRight">
-              次の写真
-            </Button>
-          </>
-        )}
+    <div class="turn">
+      {next !== photo && (
+        <>
+          <Button href={previous.href} data-key="ArrowLeft">
+            前の写真
+          </Button>
+          <Button href={next.href} data-key="ArrowRight">
+            次の写真
+          </Button>
+        </>
+      )}
+      <Edit section="photo" id={photo.id}>
         <Button variant="quiet" href="/photo/">
           一覧に戻る
         </Button>
-      </div>
-    </figcaption>
-  </figure>
+      </Edit>
+    </div>
+  </Photo>
 </Site>
 
 <script>
@@ -75,22 +77,6 @@ const card = await getImage({
 </script>
 
 <style>
-  figure {
-    margin-top: var(--space-16);
-  }
-  img {
-    display: block;
-    width: min(100%, calc(70vh * var(--ratio)));
-    height: auto;
-    margin-inline: auto;
-    border-radius: var(--radius-l);
-    background: var(--surface-tint);
-  }
-  figcaption {
-    display: grid;
-    gap: var(--space-8);
-    padding-top: var(--space-24);
-  }
   .turn {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -101,19 +87,6 @@ const card = await getImage({
     grid-column: 1 / -1;
   }
   @media (min-width: 720px) {
-    figure {
-      margin-top: var(--space-40);
-    }
-    .tall {
-      display: flex;
-      align-items: center;
-      gap: var(--space-64);
-    }
-    .tall img {
-      flex: none;
-      width: min(52%, calc(70vh * var(--ratio)));
-      margin: 0;
-    }
     .turn {
       display: flex;
     }

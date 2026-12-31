@@ -1,4 +1,4 @@
-import { expect, hasFavorites, hasPosts, test } from './test';
+import { expect, hasFavorites, hasPosts, photoCount, test } from './test';
 
 test('入り口からブログの記事を開き、一覧に戻れる', async ({ page }) => {
   test.skip(!hasPosts, '記事が1つもない');
@@ -34,7 +34,7 @@ test('狭い画面では、三本線のメニューに今いるページが示�
 test('広い画面では、行き先と明るさの切り替えが三本線なしで並ぶ', async ({
   page,
 }) => {
-  test.skip(!hasFavorites, 'お気に入りが1つもない');
+  test.skip(!hasFavorites || !photoCount, 'お気に入りか写真がない');
   await page.setViewportSize({ width: 744, height: 1133 });
   await page.goto('/favorites/');
   await expect(
@@ -60,6 +60,7 @@ test.describe('動きを減らす設定でないとき', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
   test('ページを移ると、動きを挟まずにすぐ表示される', async ({ page }) => {
+    test.skip(!photoCount, '写真がない');
     await page.addInitScript(() => {
       const moved = () => (document.documentElement.dataset.moved = 'yes');
       addEventListener('pagereveal', (event) => {
@@ -81,13 +82,18 @@ test.describe('動きを減らす設定でないとき', () => {
 });
 
 test('写真を開き、矢印キーで次の写真に移って戻れる', async ({ page }) => {
+  test.skip(photoCount < 2, '写真が2枚ない');
   await page.goto('/photo/');
   await page.getByRole('main').getByRole('link').first().click();
   const title = page.getByRole('heading', { level: 1 });
+  // 題名が出ても、矢印キーが効くのは読み込みが終わってから
+  await expect(title).not.toHaveText('写真');
+  await page.waitForLoadState('load');
   const first = await title.innerText();
 
   await page.keyboard.press('ArrowRight');
   await expect(title).not.toHaveText(first);
+  await page.waitForLoadState('load');
   await page.keyboard.press('ArrowLeft');
   await expect(title).toHaveText(first);
 

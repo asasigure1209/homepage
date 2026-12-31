@@ -12,6 +12,7 @@ import { closeDesk, freezeDesk } from './frame';
 import { drawLists, loadPosts } from './lists';
 import { news, problem, reasonOf, refusals, say, signIn } from './notice';
 import { nameOf, sectionNames, type Sent } from './post';
+import { byAdded } from './pictures';
 import { section } from './section';
 
 // 公開と削除を頼み、終わるまで見届ける
@@ -87,7 +88,9 @@ export async function follow() {
 }
 
 const waitingFor = (commit: string) =>
-  [...drafts.values()].filter(({ sent }) => sent?.answer?.commit === commit);
+  [...drafts.values()]
+    .filter(({ sent }) => sent?.answer?.commit === commit)
+    .sort(byAdded);
 
 async function followOne(commit: string) {
   let progress;

@@ -50,6 +50,13 @@ keepPrivate(Astro.response.headers);
         >
           <Cover name="drink" />
         </ListItem>
+        <ListItem
+          href="/write/photo/"
+          title={sectionNames.photo}
+          note="新しく足す、直す"
+        >
+          <Cover name="nature" />
+        </ListItem>
       </List>
       <form method="post" action="/api/auth/logout">
         <Button type="submit">ログアウト</Button>

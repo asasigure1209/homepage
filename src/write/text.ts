@@ -180,3 +180,11 @@ export function toggleCode(selection: Selection): Selection {
     end: lead.length + text.length,
   };
 }
+
+/** URL に使える形にする */
+export const toSlug = (text: string) =>
+  text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');

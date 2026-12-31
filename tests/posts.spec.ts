@@ -1,5 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 import { emptyFields, type Fields } from '../src/write/post';
+import { cleanPhoto, phonePhoto } from './pictures';
 import { expect, test } from './test';
 import { giveSession, OWNER } from './session';
 
@@ -48,6 +49,28 @@ const finish = async (request: APIRequestContext, commit: string) => {
   return [...new Set(seen)];
 };
 
+const photo = (fields: Partial<Fields> = {}): Fields => ({
+  ...emptyFields,
+  title: '写真',
+  ...fields,
+});
+const toForm = async (photos: Partial<Fields>[], picture?: Buffer) => {
+  const form = new FormData();
+  for (const fields of photos) {
+    form.append('fields', JSON.stringify(photo(fields)));
+    const bytes = picture ?? (await cleanPhoto());
+    form.append('picture', new Blob([new Uint8Array(bytes)]));
+  }
+  return form;
+};
+const sendPhotos = async (request: APIRequestContext, multipart: FormData) => {
+  const response = await request.post('/api/photos', {
+    multipart,
+    headers: { origin },
+  });
+  return { status: response.status(), body: await response.json() };
+};
+
 test('ログインしていない人と、別の人は、読むことも書くこともできない', async ({
   page,
 }) => {
@@ -64,6 +87,10 @@ test('ログインしていない人と、別の人は、読むことも書く�
       }),
       await request.delete('/api/posts', {
         data: { section: 'blog', base },
+        headers: { origin },
+      }),
+      await request.post('/api/photos', {
+        multipart: await toForm([{ title: '写真' }]),
         headers: { origin },
       }),
       await request.post('/write/preview', {
@@ -123,7 +150,7 @@ test.describe('ログインした本人', () => {
         refusal: 'invalid',
       });
     }
-    for (const query of ['', '?section=photo', '?section=../config']) {
+    for (const query of ['', '?section=sigureni', '?section=../config']) {
       expect((await request.get(`/api/posts${query}`)).status()).toBe(400);
     }
     // 画像のファイルはまだ送れないので、出すとサイトを作れなくなる
@@ -351,6 +378,120 @@ test.describe('ログインした本人', () => {
     expect(await find(request, slug)).toBeUndefined();
     const good = await send(request, 'POST', { fields: post({ slug }) });
     expect((await finish(request, good.commit)).at(-1)).toBe('live');
+  });
+
+  test('写真を、まとめて出し、直し、消せる', async ({ page }) => {
+    const { request } = page;
+    const section = 'photo';
+    const set = [
+      { title: '海', body: '1行目\n2行目', date: '2026-06-14', slug: 'sea' },
+      { title: '"山": #', alt: '雪の山' },
+      { title: '川' },
+    ];
+    const { status, body: sent } = await sendPhotos(request, await toForm(set));
+    expect(status).toBe(200);
+    const today = new Date(Date.now() + 9 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    expect(sent.map(({ id }: { id: string }) => id)).toEqual([
+      'sea',
+      today,
+      `${today}-2`,
+    ]);
+    const [{ commit }] = sent;
+    expect((await finish(request, commit)).at(-1)).toBe('live');
+    for (const [index, { id }] of sent.entries()) {
+      const { fields } = await find(request, id, section);
+      expect(fields).toEqual(photo({ ...set[index], slug: id }));
+    }
+    // 返事が届かず、同じものをもう一度送っても、増えない
+    const again = await sendPhotos(request, await toForm(set));
+    expect(again.body).toEqual(sent);
+
+    // 撮影日は、あとからでも直せる
+    const river = await find(request, `${today}-2`, section);
+    const { id, version } = river;
+    const fields = { ...river.fields, title: '小川', date: '2026-01-02' };
+    const edit = await send(request, 'POST', {
+      section,
+      fields,
+      base: { id, version },
+    });
+    await finish(request, edit.commit);
+    const edited = await find(request, id, section);
+    expect(edited.fields).toEqual(fields);
+
+    // 画像も一緒に消えるので、同じ名前がまた使える
+    const gone = await send(request, 'DELETE', {
+      section,
+      base: {
+        id: 'sea',
+        version: (await find(request, 'sea', section)).version,
+      },
+    });
+    expect((await finish(request, gone.commit)).at(-1)).toBe('live');
+    expect(await find(request, 'sea', section)).toBeUndefined();
+    const back = await sendPhotos(request, await toForm(set.slice(0, 1)));
+    expect(back.body[0].id).toBe('sea');
+    expect(back.body[0].commit).not.toBe(gone.commit);
+    await finish(request, back.body[0].commit);
+  });
+
+  test('いまある写真は、開いて出し直しても中身が変わらない', async ({
+    page,
+  }) => {
+    const { request } = page;
+    const section = 'photo';
+    const { id, version, fields } = await find(request, 'pond', section);
+    expect(fields).toEqual(
+      photo({
+        title: '池',
+        body: '風のない日でした。',
+        alt: '空のうつった池',
+        slug: 'pond',
+      }),
+    );
+    const sent = await send(request, 'POST', {
+      section,
+      fields,
+      base: { id, version },
+    });
+    await finish(request, sent.commit);
+    expect((await find(request, id, section)).fields).toEqual(fields);
+  });
+
+  test('撮影情報の残った写真と、形の違う頼みは断る', async ({ page }) => {
+    const { request } = page;
+    const before = await list(request, 'photo');
+    const small = { width: 60, height: 40 };
+    for (const [form, refusal] of [
+      [await toForm([{}], await phonePhoto(small)), 'bad-picture'],
+      [await toForm([{}], Buffer.from('<svg/>')), 'bad-picture'],
+      [await toForm([]), 'invalid'],
+      [await toForm([{ title: '' }]), 'invalid'],
+      [await toForm([{ slug: '../x' }]), 'invalid'],
+      [await toForm([{ date: '昨日' }]), 'invalid'],
+      [await toForm(Array(9).fill({})), 'invalid'],
+    ] as const) {
+      expect(await sendPhotos(request, form)).toEqual({
+        status: 400,
+        body: { refusal },
+      });
+    }
+    const taken = await toForm([{ slug: 'same' }, { slug: 'same' }]);
+    expect((await sendPhotos(request, taken)).body).toEqual({
+      refusal: 'taken',
+    });
+    const outside = await request.post('/api/photos', {
+      multipart: await toForm([{}]),
+      headers: { origin: 'https://example.com' },
+    });
+    expect(outside.status()).toBe(403);
+    // 画像のない頼みで、新しい写真は作れない
+    expect(
+      await send(request, 'POST', { section: 'photo', fields: photo() }),
+    ).toEqual({ status: 400, refusal: 'invalid' });
+    expect(await list(request, 'photo')).toEqual(before);
   });
 
   test('画面から書いて公開すると、サイトに出たことが分かる', async ({

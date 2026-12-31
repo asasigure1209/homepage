@@ -15,7 +15,15 @@ import {
 } from '../write/post';
 import { firstParagraph } from '../write/text';
 import { render } from './render';
-import { isBusy, readFolder, submit, type Snapshot } from './repository';
+import type { Picture } from './picture';
+import {
+  isBusy,
+  readFolder,
+  submit,
+  versionOf,
+  type Change,
+  type Snapshot,
+} from './repository';
 
 const folderOf = (section: Section) => `src/content/${section}`;
 
@@ -28,6 +36,19 @@ export class Refused extends Error {
 
 function fromFile(section: Section, id: string, text: string) {
   const { frontmatter, content } = parseFrontmatter(text);
+  if (section === 'photo') {
+    const { title, date, description, alt, ...keep } = frontmatter;
+    const fields: Fields = {
+      ...emptyFields,
+      title: String(title ?? ''),
+      body: String(description ?? '').trim(),
+      // 題名を使っただけの説明は、題名を直したときに付いてくるようにする
+      alt: alt === title ? '' : String(alt ?? ''),
+      date: day(date),
+      slug: id,
+    };
+    return { fields, keep };
+  }
   const { title, date, kind, description, art, ...keep } = frontmatter;
   const common = {
     title: String(title ?? ''),
@@ -77,8 +98,14 @@ export async function listPosts(section: Section): Promise<Post[]> {
 }
 
 /** 空いている URL の名前。書いた人が決めたものは、勝手に変えない */
-function newId({ files }: Snapshot, { slug }: Fields, date: string) {
-  const taken = new Set(files.map(({ name }) => idOf(name)));
+function newId(
+  { files }: Snapshot,
+  { slug }: Fields,
+  date: string,
+  /** 一緒に出すほかのものが、もう使う名前 */
+  used: string[] = [],
+) {
+  const taken = new Set([...files.map(({ name }) => idOf(name)), ...used]);
   if (slug) {
     if (taken.has(slug)) throw new Refused('taken');
     return slug;
@@ -93,7 +120,7 @@ function newId({ files }: Snapshot, { slug }: Fields, date: string) {
  * すでにそのとおりなら、新しいコミットは作らず、いまの main を返す
  */
 
-/** 記事かお気に入りを出す。base があれば、それを直す */
+/** 記事かお気に入りを出す。base があれば、それを直す。写真は、直すときだけ使う */
 export async function publish(
   section: Section,
   fields: Fields,
@@ -105,7 +132,9 @@ export async function publish(
     if (localImages.length) throw new Refused('no-image');
   }
   const now = await readFolder(folderOf(section));
-  return base ? revise(section, now, fields, base) : add(section, now, fields);
+  if (base) return revise(section, now, fields, base);
+  if (section === 'photo') throw new Refused('invalid');
+  return add(section, now, fields);
 }
 
 function add(section: Section, now: Snapshot, fields: Fields) {
@@ -118,6 +147,36 @@ function add(section: Section, now: Snapshot, fields: Fields) {
   return send(section, now, id, text, '出す');
 }
 
+/** 写真を、1回でまとめて出す */
+export async function addPhotos(
+  photos: { fields: Fields; picture: Picture }[],
+): Promise<Sent[]> {
+  const now = await readFolder(folderOf('photo'));
+  const changes: Change[] = [];
+  const ids: string[] = [];
+  for (const { fields, picture } of photos) {
+    const textFor = (image: string) =>
+      toFile('photo', fields, fields.date, { image: `./${image}` });
+    const version = versionOf(picture.bytes);
+    const same = now.files.find(({ name, text }) => {
+      const image = `${idOf(name)}.${picture.extension}`;
+      return now.others.get(image) === version && text === textFor(image);
+    });
+    const id = same ? idOf(same.name) : newId(now, fields, today(), ids);
+    ids.push(id);
+    if (same) continue;
+    const image = `${id}.${picture.extension}`;
+    changes.push(
+      { path: `${folderOf('photo')}/${image}`, content: picture.bytes },
+      { path: `${folderOf('photo')}/${id}.md`, content: textFor(image) },
+    );
+  }
+  const commit = changes.length
+    ? await submitWhenFree(now, changes, `写真 ${ids.join('、')} を出す`)
+    : now.commit;
+  return ids.map((id) => ({ id, commit }));
+}
+
 function revise(
   section: Section,
   now: Snapshot,
@@ -127,7 +186,9 @@ function revise(
   const file = fileOf(now, id);
   if (!file) throw new Refused('changed');
   const before = fromFile(section, id, file.text);
-  const text = toFile(section, fields, before.fields.date, before.keep);
+  // 撮影日は、あとから分かることがある
+  const date = section === 'photo' ? fields.date : before.fields.date;
+  const text = toFile(section, fields, date, before.keep);
   if (file.text === text) return { id, commit: now.commit };
   // 開いたあとに、別の所で変わっている。上書きしない
   if (file.version !== version) throw new Refused('changed');
@@ -152,7 +213,17 @@ export async function remove(
   const file = fileOf(now, id);
   if (!file) return { id, commit: now.commit };
   if (file.version !== version) throw new Refused('changed');
-  return send(section, now, id, undefined, '消す');
+  const image = fromFile(section, id, file.text).keep.image;
+  const name = typeof image === 'string' ? image.replace(/^\.\//, '') : '';
+  return send(
+    section,
+    now,
+    id,
+    undefined,
+    '消す',
+    // 写真は、画像のファイルも消す
+    now.others.has(name) ? [{ path: `${folderOf(section)}/${name}` }] : [],
+  );
 }
 
 // メッセージに題名を入れない。[skip ci] や @名前 があると、GitHub が反応してしまう
@@ -162,9 +233,19 @@ async function send(
   id: string,
   text: string | undefined,
   work: '出す' | '直す' | '消す',
+  others: Change[] = [],
 ): Promise<Sent> {
-  if (await isBusy()) throw new Refused('busy');
   const path = `${folderOf(section)}/${id}.md`;
   const message = `${sectionNames[section]} ${id} を${work}`;
-  return { id, commit: await submit(now, path, text, message) };
+  const changes = [{ path, content: text }, ...others];
+  return { id, commit: await submitWhenFree(now, changes, message) };
+}
+
+async function submitWhenFree(
+  now: Snapshot,
+  changes: Change[],
+  message: string,
+) {
+  if (await isBusy()) throw new Refused('busy');
+  return submit(now, changes, message);
 }

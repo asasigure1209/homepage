@@ -4,6 +4,7 @@ import { describe } from './file';
 import { posts } from './lists';
 import { BEST_MAX, today, type Section } from './post';
 import { section } from './section';
+import { toSlug } from './text';
 import { change } from './writing';
 import type { ArtName } from '../art/shapes';
 
@@ -23,14 +24,14 @@ const arts = [
 ];
 
 /** はじめから出しておく分類 */
-const firstKinds: Record<Section, string[]> = {
+const firstKinds: Partial<Record<Section, string[]>> = {
   blog: ['暮らし', '散歩', 'デザイン', '開発'],
   favorites: ['ゲーム', '本', '道具'],
 };
 
 function drawKinds() {
   const used = (posts ?? []).map(({ fields }) => fields.kind);
-  const names = new Set([...used, ...firstKinds[section]]);
+  const names = new Set([...used, ...(firstKinds[section] ?? [])]);
   find('kinds').replaceChildren(
     ...[...names].filter(Boolean).map((name) => {
       const button = make('button', 'body', name) as HTMLButtonElement;
@@ -98,11 +99,7 @@ for (const input of arts) {
 best.addEventListener('change', () => change({ best: best.checked }));
 // 打っている途中で直すと、ハイフンが打てない
 inputs.slug.addEventListener('change', () => {
-  inputs.slug.value = inputs.slug.value
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+  inputs.slug.value = toSlug(inputs.slug.value);
   change({ slug: inputs.slug.value });
 });
 

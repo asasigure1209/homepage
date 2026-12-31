@@ -1,8 +1,7 @@
 import { find, make } from './dom';
-import { opened, saveDraft } from './drafts';
-import { problem, say } from './notice';
+import { opened } from './drafts';
+import { keep } from './keep';
 import type { Fields } from './post';
-import { drawPreview } from './preview';
 import { section } from './section';
 import {
   afterEnter,
@@ -23,14 +22,7 @@ const isMarkdown = section === 'blog';
 
 /** 書いたことを、開いている原稿に入れて残す */
 export function change(patch: Partial<Fields>) {
-  if (!opened) return;
-  Object.assign(opened.fields, patch);
-  opened.updatedAt = Date.now();
-  const saved = saveDraft(opened);
-  say(saved ? '保存しました' : '');
-  if (!saved)
-    problem('この端末に保存できません。閉じる前に、原稿をコピーしてください。');
-  drawPreview();
+  if (opened) keep(opened, patch);
 }
 
 /** ひとつ前に戻すための控え。文字を入れ直すと、ブラウザの「元に戻す」が効かなくなる */

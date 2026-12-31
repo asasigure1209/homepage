@@ -9,6 +9,12 @@ import {
 } from './drafts';
 import { news, reasonOf, refusals, signIn } from './notice';
 import { nameOf, sectionNames, type Fields, type Post } from './post';
+import {
+  loadPublished,
+  pictureOf,
+  publishedPicture,
+  type Shown,
+} from './pictures';
 import { section } from './section';
 import { firstParagraph } from './text';
 
@@ -35,10 +41,18 @@ function row(
   href: string | undefined,
   item: { fields: Fields },
   caption: string,
+  image?: Shown,
 ) {
   const line = document.createElement('li');
   const link = make(href ? 'a' : 'div', 'row', '');
   if (href) link.setAttribute('href', href);
+  if (image) {
+    const picture = document.createElement('img');
+    picture.className = 'picture';
+    picture.src = image.small;
+    picture.alt = '';
+    link.append(picture);
+  }
   link.append(
     make('p', 'heading', nameOf(item)),
     make('p', 'body sig-soft one-line', summary(item.fields)),
@@ -65,11 +79,52 @@ const doing = ({ removes, answer }: Delivery) =>
 const isStuck = ({ at, answer }: Delivery) =>
   Date.now() - at > (answer ? 30 : 1.5) * minute;
 
+const imageOf = ({ key, base }: Draft) =>
+  base ? publishedPicture(base.id) : pictureOf(key);
+
+function draftRow(draft: Draft) {
+  const about = draft.base
+    ? `・公開した${sectionNames[section]}の直しかけ`
+    : '';
+  return row(
+    `#draft-${draft.key}`,
+    draft,
+    when(draft.updatedAt) + about,
+    imageOf(draft),
+  );
+}
+
+/** 新しい写真はまとめて出すので、1行にする */
+function newPhotosRow(set: Draft[]) {
+  const [last] = set;
+  const names = set.map(({ fields }) => fields.title.trim()).filter(Boolean);
+  const fields = {
+    ...last.fields,
+    title: `まだ出していない写真 ${set.length}枚`,
+    body: names.join('、'),
+  };
+  return row('#new', { fields }, when(last.updatedAt), imageOf(last));
+}
+
+function draftRows(unsent: Draft[]) {
+  if (section !== 'photo') return unsent.map(draftRow);
+  const set = unsent.filter(({ base }) => !base);
+  return [
+    ...(set.length ? [newPhotosRow(set)] : []),
+    ...unsent.filter(({ base }) => base).map(draftRow),
+  ];
+}
+
 /** 公開か削除を待っている原稿。確かめられないままなら、本人が下書きに戻せる */
 function sentRow(draft: Draft) {
   const sent = draft.sent!;
   if (!isStuck(sent)) {
-    return row(undefined, draft, `${doing(sent)}（数分かかります）`);
+    return row(
+      undefined,
+      draft,
+      `${doing(sent)}（数分かかります）`,
+      imageOf(draft),
+    );
   }
   const [caption, label] = sent.removes
     ? [
@@ -94,23 +149,14 @@ function sentRow(draft: Draft) {
   return line;
 }
 
+const dateOf = ({ fields }: Post) => fields.date.replaceAll('-', '/');
+
 export function drawLists() {
   const all = [...drafts.values()]
     .filter(({ sent, updatedAt }) => sent || updatedAt)
     .sort((a, b) => b.updatedAt - a.updatedAt);
   fill('sent', all.filter(({ sent }) => sent).map(sentRow));
-  fill(
-    'drafts',
-    all
-      .filter(({ sent }) => !sent)
-      .map((draft) =>
-        row(
-          `#draft-${draft.key}`,
-          draft,
-          `${when(draft.updatedAt)}${draft.base ? `・公開した${sectionNames[section]}の直しかけ` : ''}`,
-        ),
-      ),
-  );
+  fill('drafts', draftRows(all.filter(({ sent }) => !sent)));
   const drafted = new Set(
     all.map(({ base, sent }) => base?.id ?? sent?.answer?.id),
   );
@@ -122,7 +168,10 @@ export function drawLists() {
         row(
           `#post-${post.id}`,
           post,
-          `${post.fields.date.replaceAll('-', '/')}・${post.fields.kind}`,
+          section === 'photo'
+            ? dateOf(post) || '撮影日なし'
+            : `${dateOf(post)}・${post.fields.kind}`,
+          publishedPicture(post.id),
         ),
       ),
   );
@@ -133,7 +182,10 @@ export function drawLists() {
 
 export async function loadPosts() {
   try {
-    posts = await fetchPosts(section);
+    [posts] = await Promise.all([
+      fetchPosts(section),
+      section === 'photo' && loadPublished(),
+    ]);
   } catch (error) {
     const reason = reasonOf(error);
     find('posts-state').textContent = refusals[reason];

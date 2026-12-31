@@ -47,6 +47,15 @@ function showPreview(html: string) {
   const shown = preview.contentDocument?.querySelector('main');
   const next = new DOMParser().parseFromString(html, 'text/html');
   if (shown) {
+    // 同じ画像は、読み直すとちらつくので、いまのものを使う
+    for (const image of next.querySelectorAll('img[src]')) {
+      const same = [...shown.querySelectorAll('img')].find(
+        (old) => old.getAttribute('src') === image.getAttribute('src'),
+      );
+      if (!same) continue;
+      same.alt = (image as HTMLImageElement).alt;
+      image.replaceWith(same);
+    }
     shown.replaceWith(next.querySelector('main')!);
     preview.contentDocument!.documentElement.dataset.theme = theme();
     return;

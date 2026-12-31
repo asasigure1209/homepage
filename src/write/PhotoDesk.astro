@@ -1,0 +1,149 @@
+---
+// 写真に題名などを付ける所と、見た目を確かめる所。動きは photos.ts が付ける
+import { Button } from '../sigureni';
+import DeskFrame from './DeskFrame.astro';
+import { PICTURES_MAX, today } from './post';
+---
+
+<input type="file" id="pick" accept="image/*" multiple hidden />
+
+<DeskFrame section="photo">
+  <div class="sheet">
+    <div class="cards" id="cards"></div>
+    <div class="add" id="add-more">
+      <Button id="add">写真を足す</Button>
+      <p class="caption sig-muted">1回に{PICTURES_MAX}枚までです。</p>
+    </div>
+  </div>
+  <p class="caution caption" id="caution" slot="looks">
+    人の顔、車のナンバー、住んでいる所の分かるものが写っていないか、確かめてください。公開すると、消しても履歴に残ります。
+  </p>
+</DeskFrame>
+
+<template id="card">
+  <section class="card">
+    <img alt="" />
+    <label class="sig-field body">
+      題名
+      <input
+        class="sig-field__input input"
+        data-name="title"
+        maxlength="120"
+        autocomplete="off"
+      />
+    </label>
+    <label class="sig-field body">
+      ひとこと（なくてもよい）
+      <textarea
+        class="sig-field__input input"
+        data-name="body"
+        rows="2"
+      ></textarea>
+    </label>
+    <label class="sig-field body">
+      撮影日
+      <input
+        class="sig-field__input input"
+        data-name="date"
+        type="date"
+        max={today()}
+      />
+      <span class="caption sig-muted">
+        分からなければ、空のままで出せます。一覧の最後に並びます。
+      </span>
+    </label>
+    <details>
+      <summary class="body">読み上げ用の説明と、URL</summary>
+      <div class="details">
+        <label class="sig-field body">
+          写っているものの説明
+          <textarea
+            class="sig-field__input input"
+            data-name="alt"
+            maxlength="300"
+            rows="2"
+          ></textarea>
+          <span class="caption sig-muted">
+            画像を見られない人に読み上げられます。空のままなら、題名を使います。
+          </span>
+        </label>
+        <label class="sig-field body" data-new>
+          URLの名前（英数字）
+          <input
+            class="sig-field__input input"
+            data-name="slug"
+            maxlength="60"
+            placeholder="例：rainy-day"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+          <span class="caption sig-muted">
+            空のままなら、日付から付けます。公開したあとは変わりません。
+          </span>
+        </label>
+      </div>
+    </details>
+    <button type="button" class="sig-button sig-button--quiet label" data-new>
+      この写真を外す
+    </button>
+  </section>
+</template>
+
+<script>
+  import './photos';
+</script>
+
+<style>
+  /* 紙の中だけがスクロールする */
+  .sheet {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .cards {
+    display: grid;
+    gap: var(--space-40);
+    padding: var(--space-16) var(--space-24) var(--space-24);
+  }
+  .card {
+    display: grid;
+    gap: var(--space-24);
+  }
+  .card + .card {
+    padding-top: var(--space-40);
+    border-top: 1px solid var(--line);
+  }
+  .card img {
+    display: block;
+    max-width: 100%;
+    max-height: 38vh;
+    border-radius: var(--radius-m);
+    background: var(--surface-tint);
+  }
+  .card .sig-button {
+    justify-self: start;
+    width: auto;
+    padding-inline: 0;
+  }
+  summary {
+    display: list-item;
+    padding-block: var(--space-12);
+    cursor: pointer;
+  }
+  .details {
+    display: grid;
+    gap: var(--space-24);
+    padding-top: var(--space-12);
+  }
+  .add {
+    display: grid;
+    gap: var(--space-8);
+    padding: 0 var(--space-24) var(--space-40);
+  }
+  .caution {
+    margin: 0 var(--space-16) var(--space-8);
+    color: var(--ink-soft);
+  }
+</style>

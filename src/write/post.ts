@@ -1,34 +1,40 @@
-import { artNames, type ArtName } from '../art/shapes';
+import { artNames, type ArtName } from '../art/shapes.ts';
 
-// 書く画面とサーバーの両方が使う、記事とお気に入りの形
+// 書く画面とサーバーの両方が使う、記事、お気に入り、写真の形
 
 /** 書けるものの種類。src/content のフォルダと、URL の1つめの名前でもある */
-export const sections = ['blog', 'favorites'] as const;
+export const sections = ['blog', 'favorites', 'photo'] as const;
 export type Section = (typeof sections)[number];
 
 /** 画面に出す、種類の名前 */
 export const sectionNames: Record<Section, string> = {
   blog: '記事',
   favorites: 'お気に入り',
+  photo: '写真',
 };
 
 /** 書く人が決めるもの */
 export interface Fields {
   title: string;
-  /** 記事の本文。お気に入りなら、好きな理由 */
+  /** 記事の本文。お気に入りなら好きな理由、写真ならひとこと */
   body: string;
-  /** 分類 */
+  /** 分類。写真にはない */
   kind: string;
   /** 記事だけが使う。空なら、本文の最初の段落から作る */
   description: string;
   /** トップに大きく出る絵 */
   art: ArtName;
-  /** YYYY-MM-DD。空なら、公開した日。公開したあとは変わらない */
+  /**
+   * YYYY-MM-DD。空なら、公開した日。公開したあとは変わらない。
+   * 写真では撮影日で、空なら分からないまま出す。公開したあとも直せる
+   */
   date: string;
-  /** URL の名前。空なら、日付から作る。公開したあとは変わらない */
+  /** URL の名前。空なら、日付（写真なら公開した日）から作る。公開したあとは変わらない */
   slug: string;
   /** お気に入りだけが使う。「とくに好きなもの」にも出す */
   best: boolean;
+  /** 写真だけが使う。写っているものの説明で、画像を見られない人に読み上げられる。空なら題名 */
+  alt: string;
 }
 
 /** 公開しているものの、どの版か */
@@ -57,6 +63,7 @@ export type Refusal =
   | 'not-ready'
   | 'invalid'
   | 'no-image'
+  | 'bad-picture'
   | 'taken'
   | 'too-many'
   | 'changed'
@@ -72,15 +79,24 @@ export const emptyFields: Fields = {
   date: '',
   slug: '',
   best: false,
+  alt: '',
 };
 
 /** 「とくに好きなもの」に出せる数 */
 export const BEST_MAX = 4;
 
+/** 1回にまとめて出せる写真の数 */
+export const PICTURES_MAX = 8;
+/** 写真の長い辺 */
+export const PICTURE_SIDE_MAX = 1920;
+/** 写真1枚の容量。Vercel が1回に受け取れるのは 4.5MB まで */
+export const PICTURE_BYTES_MAX = 500_000;
+
 /** body に書ける文字数 */
 export const bodyMax: Record<Section, number> = {
   blog: 100_000,
   favorites: 1_000,
+  photo: 1_000,
 };
 
 /** 画面に出す名前。題名がないこともある */
@@ -120,8 +136,9 @@ export const isPublishable = (
 ): value is Fields =>
   isObject(value) &&
   isFilled(value.title, 120) &&
-  isFilled(value.body, bodyMax[section]) &&
-  isFilled(value.kind, 20) &&
+  (section === 'photo'
+    ? isText(value.body, bodyMax.photo) && isText(value.alt, 300)
+    : isFilled(value.body, bodyMax[section]) && isFilled(value.kind, 20)) &&
   isText(value.description, 300) &&
   artNames.includes(value.art as ArtName) &&
   (value.date === '' || isDate(value.date)) &&

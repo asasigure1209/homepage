@@ -2,9 +2,11 @@
 // 書く画面の「見た目の確認」。送られてきた原稿を、公開したときと同じ見た目にして返す
 import Article from '../../components/Article.astro';
 import Favorite from '../../components/Favorite.astro';
+import Photo from '../../components/Photo.astro';
 import Base from '../../layouts/Base.astro';
 import { isOwner } from '../../server/auth';
 import { render } from '../../server/render';
+import type { PhotoToShow } from '../../write/client';
 import { isSection, today } from '../../write/post';
 
 export const prerender = false;
@@ -14,7 +16,7 @@ if (!isOwner(cookies)) return new Response(null, { status: 401 });
 if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) {
   return new Response(null, { status: 404 });
 }
-const { section, fields } = await request.json();
+const { section, fields = {}, photos = [] } = await request.json();
 if (!isSection(section)) return new Response(null, { status: 400 });
 const { body, kind, art } = fields;
 const title = fields.title || '無題';
@@ -28,8 +30,26 @@ response.headers.set('cache-control', 'private, no-store');
       <Article {title} {kind} {date}>
         <Fragment set:html={(await render(String(body))).html} />
       </Article>
-    ) : (
+    ) : section === 'favorites' ? (
       <Favorite {title} {kind} {date} {art} description={body} />
+    ) : (
+      photos.map(({ fields, width, height }: PhotoToShow, index: number) => (
+        <Photo
+          title={fields.title || '無題'}
+          description={fields.body}
+          date={fields.date ? new Date(fields.date) : undefined}
+          ratio={width / height}
+        >
+          {/* 画像は端末の中にある。data-photo を、書く画面が src に変える */}
+          <img
+            slot="image"
+            data-photo={index}
+            alt={fields.alt || fields.title}
+            {width}
+            {height}
+          />
+        </Photo>
+      ))
     )}
   </main>
 </Base>
@@ -37,5 +57,7 @@ response.headers.set('cache-control', 'private, no-store');
 <style>
   main {
     padding: 0 var(--space-24) var(--space-64);
+    /* 公開するページの main と同じ */
+    overflow-wrap: anywhere;
   }
 </style>

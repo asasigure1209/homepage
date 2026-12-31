@@ -1,10 +1,12 @@
 import { giveSession } from './session';
-import { expect, test } from './test';
+import { expect, photoCount, test } from './test';
 
 const privately = {
   'cache-control': 'private, no-store',
   'content-security-policy': "frame-ancestors 'none'",
 };
+
+const rooms = ['/write/blog/', '/write/favorites/', '/write/photo/'];
 
 test('書く画面は、どこにも控えを残さず、検索結果にも載せない', async ({
   request,
@@ -21,7 +23,7 @@ test('種類ごとの書く画面は、本人だけに出し、ほかの人は�
   page,
 }) => {
   const { request } = page;
-  for (const path of ['/write/blog/', '/write/favorites/']) {
+  for (const path of rooms) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(302);
     expect(response.headers(), path).toMatchObject({
@@ -31,7 +33,7 @@ test('種類ごとの書く画面は、本人だけに出し、ほかの人は�
     expect(await response.text(), path).toBe('');
   }
   await giveSession(page);
-  for (const path of ['/write/blog/', '/write/favorites/']) {
+  for (const path of rooms) {
     const response = await request.get(path);
     expect(response.headers(), path).toMatchObject(privately);
     const html = await response.text();
@@ -41,6 +43,7 @@ test('種類ごとの書く画面は、本人だけに出し、ほかの人は�
 });
 
 test('画像を縮め直す入り口は、閉じている', async ({ page, request }) => {
+  test.skip(!photoCount, '写真がない');
   await page.goto('/photo/');
   const src = await page.locator('main img').first().getAttribute('src');
   const query = new URLSearchParams({ href: src!, w: '4000', f: 'png' });

@@ -1,0 +1,11 @@
+---
+import { isOwner, keepPrivate, toEntrance } from '../../server/auth';
+import Room from '../../write/Room.astro';
+
+export const prerender = false;
+
+if (!isOwner(Astro.cookies)) return toEntrance();
+keepPrivate(Astro.response.headers);
+---
+
+<Room section="photo" />

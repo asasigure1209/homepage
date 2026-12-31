@@ -7,7 +7,7 @@ import {
   type Section,
 } from '../src/write/post';
 import { giveSession } from './session';
-import { expect, hasFavorites, hasPosts, test } from './test';
+import { expect, hasFavorites, hasPosts, photoCount, test } from './test';
 
 // 書く画面の動き。GitHub の代わりに、決めた返事を返す
 
@@ -470,6 +470,7 @@ test('見た目を確かめ、設定を決めて公開すると、サイトに�
           date: '2026-12-01',
           slug: 'umbrella-story',
           best: false,
+          alt: '',
         },
       },
     },
@@ -745,6 +746,7 @@ test('書いている間にログインが切れても、書いたものは残�
 for (const [section, list, exists] of [
   ['blog', '#posts', hasPosts],
   ['favorites', '#favorites', hasFavorites],
+  ['photo', 'main', photoCount > 0],
 ] as const)
   test(`/${section}/ の「編集する」は、ログインした端末にだけ出る`, async ({
     page,
