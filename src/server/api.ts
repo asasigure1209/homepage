@@ -8,6 +8,7 @@ const statuses: Record<Refusal, number> = {
   'signed-out': 401,
   'not-ready': 503,
   invalid: 400,
+  'no-image': 400,
   taken: 409,
   changed: 409,
   busy: 409,

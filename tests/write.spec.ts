@@ -27,21 +27,33 @@ interface Asked {
 /** 書く画面を開く。サーバーに頼んだことは asked に入る */
 async function open(page: Page, { hash = '', posts = [published] } = {}) {
   const asked: Asked[] = [];
-  const server = { posts, refusal: '', progress: 'checking', asked };
+  const server = {
+    posts,
+    refusal: '',
+    progress: 'checking',
+    asked,
+    /** 終わるまで、公開と削除の返事を待たせる */
+    wait: Promise.resolve(),
+  };
   await giveSession(page);
-  await page.route('**/api/posts', (route) => {
+  await page.context().route('**/api/posts', async (route) => {
     const method = route.request().method();
     if (method === 'GET') return route.fulfill({ json: server.posts });
     asked.push({ method, body: route.request().postDataJSON() });
+    await server.wait;
     if (server.refusal) {
       const status = server.refusal === 'signed-out' ? 401 : 409;
       return route.fulfill({ status, json: { refusal: server.refusal } });
     }
     return route.fulfill({ json: { id: 'rain', commit: 'a'.repeat(40) } });
   });
-  await page.route('**/api/posts/progress?*', (route) =>
-    route.fulfill({ json: { progress: server.progress } }),
-  );
+  await page
+    .context()
+    .route('**/api/posts/progress?*', (route) =>
+      server.progress
+        ? route.fulfill({ json: { progress: server.progress } })
+        : route.fulfill({ status: 502, body: '' }),
+    );
   await page.goto(`/write/${hash}`);
   return server;
 }
@@ -129,6 +141,8 @@ test('書式のボタンを押しても本文にとどまり、元に戻せる',
   await press(page, '元に戻す');
   await press(page, '元に戻す');
   await expect(body(page)).toHaveValue('雨');
+  await press(page, 'やり直す');
+  await expect(body(page)).not.toHaveValue('雨');
 });
 
 test('見た目を確かめ、設定を決めて公開すると、サイトに出るまで見届ける', async ({
@@ -224,6 +238,132 @@ test('公開できなかったら下書きに戻り、書いたものは消え�
   await expect(page.locator('#news')).toContainText('公開できませんでした');
   await page.locator('#drafts').getByRole('link').click();
   await expect(body(page)).toHaveValue('書き直しました。');
+});
+
+/** 返事を止めておき、呼ぶと進める */
+function hold(server: { wait: Promise<void> }) {
+  let release = () => {};
+  server.wait = new Promise((resolve) => (release = resolve));
+  return release;
+}
+
+test('送っている間は書き足せず、閉じても、開き直すと同じものを送り直す', async ({
+  page,
+}) => {
+  const server = await open(page);
+  await press(page, '新しく書く');
+  await title(page).fill('傘の話');
+  await body(page).fill('本文');
+  await toLook(page);
+  await press(page, '記事の設定');
+  await press(page, '散歩');
+  await press(page, '閉じる');
+
+  hold(server);
+  await press(page, '公開する');
+  await expect.poll(() => server.asked.length).toBe(1);
+  await expect(page.locator('#desk')).toHaveAttribute('inert');
+
+  server.wait = Promise.resolve();
+  await page.reload();
+  await expect(page.locator('#sent')).toContainText('検査しています');
+  expect(server.asked).toHaveLength(2);
+  expect(server.asked[1]).toEqual(server.asked[0]);
+  expect(server.asked[0].body.fields.date).toMatch(/^\d{4}-\d\d-\d\d$/);
+});
+
+test('送っている間に一覧に戻っても、公開できなかったことを知らせる', async ({
+  page,
+}) => {
+  const server = await open(page);
+  await page.getByRole('link', { name: '雨の話' }).click();
+  await body(page).fill('書き直しました。');
+  await toLook(page);
+  const release = hold(server);
+  server.refusal = 'busy';
+  await press(page, '変更を公開する');
+  await page.goBack();
+  await expect(page.locator('#sent')).toContainText('送っています');
+  release();
+  await expect(page.locator('#news')).toContainText('ひとつ前の公開');
+  await expect(page.locator('#drafts')).toContainText('書き直しました');
+});
+
+test('別の所で変わっていたら、取り消して開くと新しいほうが出る', async ({
+  page,
+}) => {
+  const server = await open(page, { hash: '#post-rain' });
+  await body(page).fill('古い画面で直した。');
+  await toLook(page);
+  const { fields } = published;
+  server.posts = [
+    {
+      ...published,
+      version: 'v2',
+      fields: { ...fields, body: '新しい本文。' },
+    },
+  ];
+  server.refusal = 'changed';
+  await press(page, '変更を公開する');
+  await expect(page.getByRole('alert')).toContainText('別の所で変わっています');
+  await toWrite(page);
+  await more(page, '変更を取り消す');
+  await press(page, '取り消す');
+  await page.locator('#posts').getByRole('link', { name: '雨の話' }).click();
+  await expect(body(page)).toHaveValue('新しい本文。');
+});
+
+test('公開の進みを聞けないだけなら、下書きに戻さない', async ({ page }) => {
+  const server = await open(page, { hash: '#post-rain' });
+  await body(page).fill('書き直しました。');
+  await toLook(page);
+  await press(page, '変更を公開する');
+  await expect(page.locator('#sent')).toContainText('検査しています');
+
+  // 1時間後に開いたら、つながらない
+  server.progress = '';
+  await page.clock.setSystemTime(Date.now() + 60 * 60 * 1000);
+  const asked = page.waitForResponse('**/api/posts/progress?*');
+  await page.reload();
+  await asked;
+  await expect(page.locator('#sent')).toContainText('検査しています');
+  await expect(page.locator('#drafts')).toBeHidden();
+  server.progress = 'live';
+  await page.reload();
+  await expect(page.locator('#news')).toContainText('公開しました');
+});
+
+test('ほかのタブで書き直し始めた下書きを、前の中身に戻さない', async ({
+  page,
+}) => {
+  const server = await open(page, { hash: '#post-rain' });
+  await body(page).fill('書き直しました。');
+  await toLook(page);
+  await press(page, '変更を公開する');
+  await expect(page.locator('#sent')).toContainText('検査しています');
+
+  // こちらのタブは、失敗の返事を受け取る直前で止まっている
+  let release = () => {};
+  const stop = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/posts/progress?*', async (route) => {
+    await stop;
+    await route.fulfill({ json: { progress: 'failed' } });
+  });
+  const waiting = page.waitForRequest('**/api/posts/progress?*');
+  await page.reload();
+  await waiting;
+
+  server.progress = 'failed';
+  const other = await page.context().newPage();
+  await other.goto('/write/');
+  await other.locator('#drafts').getByRole('link').click();
+  await body(other).fill('さらに書き足しました。');
+  const answered = page.waitForResponse('**/api/posts/progress?*');
+  release();
+  await answered;
+  await expect(page.locator('#drafts')).toContainText('さらに書き足しました');
+  await other.reload();
+  await expect(body(other)).toHaveValue('さらに書き足しました。');
 });
 
 test('公開した記事を直しかけても、取り消せば元のまま', async ({ page }) => {

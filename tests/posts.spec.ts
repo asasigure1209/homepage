@@ -117,6 +117,10 @@ test.describe('ログインした本人', () => {
         refusal: 'invalid',
       });
     }
+    // 画像のファイルはまだ送れないので、出すとサイトを作れなくなる
+    expect(
+      await send(request, 'POST', { fields: post({ body: '![傘](./a.jpg)' }) }),
+    ).toEqual({ status: 400, refusal: 'no-image' });
     expect(await send(request, 'DELETE', { base: { id: '..' } })).toEqual({
       status: 400,
       refusal: 'invalid',
@@ -127,7 +131,7 @@ test.describe('ログインした本人', () => {
   test('記事を出し、直し、消せる', async ({ page }) => {
     const { request } = page;
     const written = post({
-      title: '引用符" と 改行 \\n: #',
+      title: '[skip ci] 引用符" と 改行 \\n: #',
       body: '＃ 見出し\n\n最初の段落。\n---\n・ひとつ',
       date: '2027-01-02',
       art: 'puddle',

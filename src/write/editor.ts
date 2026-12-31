@@ -10,11 +10,13 @@ import { rememberDevice } from './device';
 import {
   drafts,
   dropDraft,
+  freshDraft,
   loadDrafts,
   newDraft,
   onDraftsChanged,
   saveDraft,
   type Draft,
+  type Delivery,
 } from './drafts';
 import { describe, toFile } from './file';
 import { today, type Fields, type Post, type Refusal } from './post';
@@ -59,10 +61,12 @@ const refusals: Record<Refusal, string> = {
     'ログインが切れました。書いたものは、この端末に残っています。ログインし直すと、続けられます。',
   'not-ready': 'GitHubに保存する鍵が、まだ入っていません。',
   invalid: '公開できない内容が入っています。「記事の設定」を見直してください。',
+  'no-image':
+    '本文に、画像のファイルへのリンクがあります。写真はまだ載せられないので、外すと公開できます。',
   taken:
     'そのURLの名前は、もう使われています。「記事の設定」で変えてください。',
   changed:
-    'この記事は、開いたあとに別の所で変わっています。上書きしないように、公開を止めました。原稿をコピーして変更を取り消し、もう一度開いてください。',
+    'この記事は、開いたあとに別の所で変わっています。上書きしないように、止めました。原稿をコピーして変更を取り消し、もう一度開いてください。',
   busy: 'ひとつ前の公開が、まだ終わっていません。終わってから、もう一度押してください。',
   unreachable: 'つながりませんでした。少し待って、もう一度お試しください。',
 };
@@ -106,6 +110,13 @@ function fill(id: string, rows: HTMLElement[]) {
   if (id !== 'posts') list.closest('section')!.hidden = !rows.length;
 }
 
+const doing = ({ removes, answer }: Delivery) =>
+  !answer
+    ? '送っています'
+    : removes
+      ? 'サイトから消しています'
+      : '検査しています';
+
 function drawLists() {
   const all = [...drafts.values()]
     .filter(({ sent, updatedAt }) => sent || updatedAt)
@@ -115,11 +126,7 @@ function drawLists() {
     all
       .filter(({ sent }) => sent)
       .map((draft) =>
-        row(
-          undefined,
-          draft,
-          `${draft.sent!.removes ? 'サイトから消しています' : '検査しています'}（数分かかります）`,
-        ),
+        row(undefined, draft, `${doing(draft.sent!)}（数分かかります）`),
       ),
   );
   fill(
@@ -134,7 +141,9 @@ function drawLists() {
         ),
       ),
   );
-  const drafted = new Set(all.map(({ base, sent }) => base?.id ?? sent?.id));
+  const drafted = new Set(
+    all.map(({ base, sent }) => base?.id ?? sent?.answer?.id),
+  );
   fill(
     'posts',
     (posts ?? [])
@@ -191,6 +200,8 @@ function change(patch: Partial<Fields>) {
 
 /** ひとつ前に戻すための控え。文字を入れ直すと、ブラウザの「元に戻す」が効かなくなる */
 let past: Selection[] = [];
+/** 戻しすぎたときに、やり直すための控え */
+let undone: Selection[] = [];
 const current = (): Selection => ({
   value: body.value,
   start: body.selectionStart,
@@ -232,15 +243,24 @@ function put({ value, start, end }: Selection) {
 
 function edit(work: (selection: Selection) => Selection) {
   remember();
+  undone = [];
   put(work(current()));
   remember();
 }
 
 function undo() {
-  while (past.at(-1)?.value === body.value) past.pop();
-  const before = past.at(-1);
-  if (before) put(before);
-  else remember();
+  const before = past.findLastIndex(({ value }) => value !== body.value);
+  if (before < 0) return;
+  undone.push(current());
+  past.length = before + 1;
+  put(past[before]);
+}
+
+function redo() {
+  const next = undone.pop();
+  if (!next) return;
+  past.push(next);
+  put(next);
 }
 
 const heading = (selection: Selection) => toggleLines(selection, '## ');
@@ -253,6 +273,7 @@ const tools: [string, () => void][] = [
   ['引用', () => edit((selection) => toggleLines(selection, '> '))],
   ['コード', () => edit(toggleCode)],
   ['元に戻す', undo],
+  ['やり直す', redo],
 ];
 find('tools').append(
   ...tools.map(([name, work]) => {
@@ -269,6 +290,7 @@ find('tools').append(
 let pause: ReturnType<typeof setTimeout>;
 body.addEventListener('input', (event) => {
   const { inputType, isComposing } = event as InputEvent;
+  undone = [];
   if (
     !isComposing &&
     /^insert(LineBreak|Paragraph)$/.test(inputType) &&
@@ -285,9 +307,10 @@ body.addEventListener('input', (event) => {
   pause = setTimeout(remember, 500);
 });
 body.addEventListener('beforeinput', (event) => {
-  if (event.inputType !== 'historyUndo') return;
+  const work = { historyUndo: undo, historyRedo: redo }[event.inputType];
+  if (!work) return;
   event.preventDefault();
-  undo();
+  work();
 });
 body.addEventListener('keydown', (event) => {
   if (event.isComposing || !(event.metaKey || event.ctrlKey)) return;
@@ -295,9 +318,9 @@ body.addEventListener('keydown', (event) => {
   const work = {
     b: () => edit(bold),
     k: () => edit(insertLink),
-    z: undo,
+    z: event.shiftKey ? redo : undo,
   }[key];
-  if (!work || event.shiftKey) return;
+  if (!work || (event.shiftKey && key !== 'z')) return;
   event.preventDefault();
   work();
 });
@@ -437,24 +460,58 @@ function problem(text?: string, error?: unknown) {
   );
 }
 
-async function send(draft: Draft, removes: boolean) {
+/** 一度に1つだけ送る。タブが2つあっても、同じものを2回送らない */
+const LOCK = 'asasigure:send';
+
+/**
+ * 頼みをサーバーに渡す。
+ * 返事が来る前に画面が閉じたら、次に開いたときに、同じものをもう一度渡す。
+ * サーバーは、すでにそのとおりなら何もしないので、二重にはならない
+ */
+async function deliver(draft: Draft, request: Delivery) {
   const { fields, base } = draft;
-  publishButton.disabled = true;
+  const answer = request.removes
+    ? await remove(base!)
+    : await publish({ ...fields, date: fields.date || request.day }, base);
+  draft.sent = { ...request, at: Date.now(), answer };
+  saveDraft(draft);
+}
+
+/** 頼みをやめて、また書き直せるようにする */
+function giveBack(draft: Draft) {
+  delete draft.sent;
+  // 何も直さずに削除だけを頼んだものは、下書きにしない
+  if (draft.updatedAt) saveDraft(draft);
+  else dropDraft(draft.key);
+}
+
+async function send(draft: Draft, removes: boolean) {
+  const request = { removes, at: Date.now(), day: today() };
+  draft.sent = request;
+  saveDraft(draft);
+  // 送ったあとに書き足したものは、公開が終わると消えてしまう
+  desk.inert = true;
   find('state').textContent = '送っています';
   problem();
   try {
-    const sent = removes ? await remove(base!) : await publish(fields, base);
-    draft.sent = { ...sent, removes, at: Date.now() };
-    saveDraft(draft);
+    await navigator.locks.request(LOCK, () => deliver(draft, request));
     if (open === draft) location.hash = '';
     else drawLists();
     clearTimeout(following);
     following = setTimeout(follow, 10_000);
   } catch (error) {
-    problem(refusals[reasonOf(error)], error);
-    find('state').textContent = '';
+    const reason = reasonOf(error);
+    giveBack(draft);
+    if (reason === 'changed') void loadPosts();
+    if (open === draft) {
+      find('state').textContent = '';
+      problem(refusals[reason], error);
+    } else {
+      drawLists();
+      news(`「${named(draft)}」: ${refusals[reason]}`);
+    }
   } finally {
-    publishButton.disabled = false;
+    desk.inert = false;
   }
 }
 
@@ -553,21 +610,50 @@ async function follow() {
   }
 }
 
-async function followOne(draft: Draft, sent: NonNullable<Draft['sent']>) {
+async function followOne({ key }: Draft, sent: Delivery) {
+  // 送れたか分からないまま閉じたもの。ほかのタブが送っている間は、待つ
+  if (!sent.answer) {
+    return navigator.locks.request(
+      LOCK,
+      { ifAvailable: true },
+      async (lock) => {
+        const draft = lock && freshDraft(key);
+        if (!draft?.sent || draft.sent.answer) return;
+        try {
+          await deliver(draft, draft.sent);
+        } catch (error) {
+          const reason = reasonOf(error);
+          if (reason === 'signed-out') news(refusals[reason], signIn);
+          if (['signed-out', 'unreachable', 'busy'].includes(reason)) return;
+          giveBack(draft);
+          if (reason === 'changed') void loadPosts();
+          news(`「${named(draft)}」: ${refusals[reason]}`);
+        }
+        drawLists();
+      },
+    );
+  }
+
+  const { id, commit } = sent.answer;
   let progress;
   try {
-    progress = await fetchProgress(sent.commit);
+    progress = await fetchProgress(commit);
   } catch (error) {
+    // 返事がないうちは、公開できたともできなかったとも言えない
     const reason = reasonOf(error);
     if (reason === 'signed-out') news(refusals[reason], signIn);
+    return;
   }
+  // 聞いている間に、ほかのタブが先に受け取っていることがある
+  const draft = freshDraft(key);
+  if (draft?.sent?.answer?.commit !== commit) return;
   const name = `「${named(draft)}」`;
   if (progress === 'live') {
-    dropDraft(draft.key);
+    dropDraft(key);
     if (sent.removes) news(`${name}を削除しました。`);
     else {
       news(`${name}を公開しました。`, {
-        href: `/blog/${sent.id}/`,
+        href: `/blog/${id}/`,
         label: '記事を見る',
       });
     }
@@ -577,15 +663,20 @@ async function followOne(draft: Draft, sent: NonNullable<Draft['sent']>) {
   if (progress !== 'failed' && !late) return;
 
   const what = sent.removes ? '削除' : '公開';
-  delete draft.sent;
-  // 何も直さずに削除だけを頼んだものは、下書きにしない
-  if (draft.updatedAt) saveDraft(draft);
-  else dropDraft(draft.key);
-  news(
-    progress === 'failed'
-      ? `${name}を${what}できませんでした。書いたものは残っています。もう一度試してもだめなら、サイトの中へのリンクが切れていないかを見てください。`
-      : `${name}の${what}を、時間内に確かめられませんでした。サイトを見て、変わっていなければ、もう一度お試しください。`,
-  );
+  giveBack(draft);
+  if (progress === 'failed') {
+    news(
+      `${name}を${what}できませんでした。書いたものは残っています。もう一度試してもだめなら、GitHubに理由が出ています。`,
+      {
+        href: 'https://github.com/asasigure1209/homepage/actions',
+        label: 'GitHubで見る',
+      },
+    );
+  } else {
+    news(
+      `${name}の${what}を、時間内に確かめられませんでした。サイトを見て、変わっていなければ、もう一度お試しください。`,
+    );
+  }
   drawLists();
 }
 
@@ -612,6 +703,7 @@ function fillDesk() {
   body.value = open.fields.body;
   publishButton.textContent = open.base ? '変更を公開する' : '公開する';
   past = [];
+  undone = [];
   remember();
 }
 
@@ -625,14 +717,20 @@ function route() {
   // 開いている原稿を、書いたものごと作り直さない
   if (next?.base && next.base.id === open?.base?.id) return;
   if (next && next === open) return;
-  if (open) leave(open);
+  const left = open;
+  if (left) leave(left);
   open = next;
   if (settings.open) settings.close();
   page.hidden = Boolean(open);
   desk.hidden = !open;
   problem();
   find('state').textContent = '';
-  if (!open) return drawLists();
+  if (!open) {
+    drawLists();
+    // 書いている間に、別の所で変わったかもしれない
+    if (left) void loadPosts();
+    return;
+  }
   look(false);
   fillDesk();
   body.scrollTop = 0;
@@ -653,7 +751,12 @@ find('back').addEventListener('click', () => {
 });
 addEventListener('hashchange', route);
 onDraftsChanged((key) => {
-  if (open?.key !== key) return open || drawLists();
+  if (!open) {
+    drawLists();
+    // 別のタブで、公開が終わったかもしれない
+    if (!drafts.has(key)) void loadPosts();
+  }
+  if (open?.key !== key) return;
   const changed = drafts.get(key);
   if (!changed || changed.sent) {
     location.hash = '';

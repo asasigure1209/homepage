@@ -50,6 +50,9 @@ const items = (await getSections()).map(({ label, href, d }) => ({
     margin: 0 auto;
     padding: 0 var(--space-24) var(--space-64);
   }
+  main {
+    overflow-wrap: anywhere;
+  }
   footer {
     padding-top: var(--space-64);
     line-height: 1.8;

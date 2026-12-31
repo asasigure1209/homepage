@@ -11,6 +11,7 @@ import {
   type Version,
 } from '../write/post';
 import { firstParagraph } from '../write/text';
+import { render } from './render';
 import { isBusy, readFolder, submit, type Snapshot } from './repository';
 
 const FOLDER = 'src/content/blog';
@@ -54,7 +55,6 @@ const fileOf = ({ files }: Snapshot, id: string) =>
 export async function listPosts(): Promise<Post[]> {
   const { files } = await readFolder(FOLDER);
   return files
-    .filter(({ name }) => name.endsWith('.md'))
     .map(({ name, version, text }) => ({
       id: idOf(name),
       version,
@@ -82,6 +82,9 @@ function newId({ files }: Snapshot, { slug }: Fields, date: string) {
 
 /** 記事を出す。base があれば、その記事を直す */
 export async function publish(fields: Fields, base?: Version): Promise<Sent> {
+  // 画像のファイルは、まだ送れない。このまま出すと、サイトを作るときに止まる
+  const { localImages } = await render(fields.body);
+  if (localImages.length) throw new Refused('no-image');
   const now = await readFolder(FOLDER);
   return base ? revise(now, fields, base) : add(now, fields);
 }
@@ -92,7 +95,7 @@ function add(now: Snapshot, fields: Fields) {
   const same = now.files.find((file) => file.text === text);
   if (same) return { id: idOf(same.name), commit: now.commit };
   const id = newId(now, fields, date);
-  return send(now, id, text, `記事「${fields.title.trim()}」を出す`);
+  return send(now, id, text, `記事 ${id} を出す`);
 }
 
 function revise(now: Snapshot, fields: Fields, { id, version }: Version) {
@@ -103,7 +106,7 @@ function revise(now: Snapshot, fields: Fields, { id, version }: Version) {
   if (file.text === text) return { id, commit: now.commit };
   // 開いたあとに、別の所で変わっている。上書きしない
   if (file.version !== version) throw new Refused('changed');
-  return send(now, id, text, `記事「${fields.title.trim()}」を直す`);
+  return send(now, id, text, `記事 ${id} を直す`);
 }
 
 export async function remove({ id, version }: Version): Promise<Sent> {
@@ -111,10 +114,10 @@ export async function remove({ id, version }: Version): Promise<Sent> {
   const file = fileOf(now, id);
   if (!file) return { id, commit: now.commit };
   if (file.version !== version) throw new Refused('changed');
-  const { fields } = fromFile(id, file.text);
-  return send(now, id, undefined, `記事「${fields.title}」を消す`);
+  return send(now, id, undefined, `記事 ${id} を消す`);
 }
 
+// message に題名を入れない。[skip ci] や @名前 があると、GitHub が反応してしまう
 async function send(
   now: Snapshot,
   id: string,

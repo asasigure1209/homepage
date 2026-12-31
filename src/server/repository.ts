@@ -100,9 +100,13 @@ export interface Snapshot {
   files: File[];
 }
 
-/** main の、folder のすぐ下にあるファイル */
+/** main の、folder のすぐ下にある .md のファイル */
 export async function readFolder(folder: string): Promise<Snapshot> {
-  type Entry = { name: string; oid: string; object: { text?: string } };
+  type Entry = {
+    name: string;
+    oid: string;
+    object: { text?: string | null; isTruncated?: boolean };
+  };
   type Answer = {
     errors?: unknown;
     data?: {
@@ -126,7 +130,7 @@ export async function readFolder(folder: string): Promise<Snapshot> {
             ... on Commit {
               tree { oid }
               file(path: $folder) {
-                object { ... on Tree { entries { name oid object { ... on Blob { text } } } } }
+                object { ... on Tree { entries { name oid object { ... on Blob { text isTruncated } } } } }
               }
             }
           }
@@ -136,16 +140,22 @@ export async function readFolder(folder: string): Promise<Snapshot> {
     variables: { owner: OWNER, name: NAME, folder },
   });
   const main = data?.repository?.ref?.target;
-  if (!main) throw new Error(`main を読めない: ${JSON.stringify(errors)}`);
+  // 一部だけ読めたものを使うと、記事がないと見まちがえて、上書きや削除をしてしまう
+  if (!main || errors) {
+    throw new Error(`main を読めない: ${JSON.stringify(errors)}`);
+  }
   return {
     commit: main.oid,
     tree: main.tree.oid,
     // ファイルをすべて消すと、フォルダもなくなる
-    files: (main.file?.object.entries ?? []).map(({ name, oid, object }) => ({
-      name,
-      version: oid,
-      text: object.text ?? '',
-    })),
+    files: (main.file?.object.entries ?? [])
+      .filter(({ name }) => name.endsWith('.md'))
+      .map(({ name, oid, object: { text, isTruncated } }) => {
+        if (typeof text !== 'string' || isTruncated) {
+          throw new Error(`${folder}/${name} を、終わりまで読めない`);
+        }
+        return { name, version: oid, text };
+      }),
   };
 }
 
@@ -223,10 +233,13 @@ export async function progressOf(commit: string) {
   if (live === commit) return 'live';
 
   // CI は、main に入れてからブランチを消す。逆の順に聞くと、その間を失敗と見まちがえる
-  const waiting = await find(
-    'GET',
-    `${REPO}/git/ref/heads/${BRANCHES}${commit}`,
-  );
-  if (!(await isIn(commit, 'main'))) return waiting ? 'checking' : 'failed';
+  const branch = `${REPO}/git/ref/heads/${BRANCHES}${commit}`;
+  const waiting = await find('GET', branch);
+  if (!(await isIn(commit, 'main'))) {
+    if (waiting) return 'checking';
+    // main の進みは、少し遅れて見えることがある
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (!(await isIn(commit, 'main'))) return 'failed';
+  }
   return live && (await isIn(commit, live)) ? 'live' : 'deploying';
 }

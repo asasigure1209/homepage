@@ -2,9 +2,8 @@
 // 書く画面の「見た目の確認」。送られてきた原稿を、公開したときと同じ見た目にして返す
 import Article from '../../components/Article.astro';
 import Base from '../../layouts/Base.astro';
-import { processor, shikiConfig } from '../../markdown';
 import { isOwner } from '../../server/auth';
-import { tidy } from '../../write/text';
+import { render } from '../../server/render';
 import { today } from '../../write/post';
 
 export const prerender = false;
@@ -15,11 +14,7 @@ if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) {
   return new Response(null, { status: 404 });
 }
 const { title, body, kind, date } = await request.json();
-const renderer = await processor.createRenderer({
-  syntaxHighlight: 'shiki',
-  shikiConfig,
-});
-const { code } = await renderer.render(tidy(String(body)));
+const { html } = await render(String(body));
 response.headers.set('cache-control', 'private, no-store');
 ---
 
@@ -30,7 +25,7 @@ response.headers.set('cache-control', 'private, no-store');
       kind={kind}
       date={new Date(date || today())}
     >
-      <Fragment set:html={code} />
+      <Fragment set:html={html} />
     </Article>
   </main>
 </Base>

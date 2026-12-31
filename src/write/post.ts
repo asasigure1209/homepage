@@ -43,6 +43,7 @@ export type Refusal =
   | 'signed-out'
   | 'not-ready'
   | 'invalid'
+  | 'no-image'
   | 'taken'
   | 'changed'
   | 'busy'
@@ -85,7 +86,7 @@ const isDate = (value: unknown) =>
 export const isPublishable = (value: unknown): value is Fields =>
   isObject(value) &&
   isFilled(value.title, 120) &&
-  isFilled(value.body, 200_000) &&
+  isFilled(value.body, 100_000) &&
   isFilled(value.kind, 20) &&
   isText(value.description, 300) &&
   artNames.includes(value.art as ArtName) &&

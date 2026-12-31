@@ -1,6 +1,7 @@
 // 検査用の GitHub のうち、リポジトリの読み書き。中身はメモリの中にだけ持つ。
 // 本物と違い、CI と Vercel は、進み具合を聞かれるたびに1段ずつ進む。
-// 題名に「検査に落ちる」とある記事は、CI で落ちる
+// 題名に「検査に落ちる」とある記事は、CI で落ちる。
+// コミットメッセージに [skip ci] とあると、本物と同じく CI が動かない
 import { createHash, createPublicKey, createVerify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
@@ -39,7 +40,8 @@ const holds = (head, commit) =>
 /** CI と Vercel を、1段だけ進める */
 function advance(branch) {
   const sha = refs.get(branch);
-  const { tree, parents } = commits.get(sha);
+  const { tree, parents, message } = commits.get(sha);
+  if (message.includes('[skip ci]')) return;
   const main = refs.get('heads/main');
   const text = Object.values(trees.get(tree)).join();
   if (parents[0] === main && !text.includes('検査に落ちる')) {

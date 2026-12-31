@@ -10,13 +10,26 @@ export interface Draft {
   updatedAt: number;
   /** 公開している記事を直しているとき、その記事 */
   base?: Version;
-  /** 公開か削除を頼んで、終わるのを待っているとき */
-  sent?: Sent & { removes: boolean; at: number };
+  /** 公開か削除を頼んで、終わるのを待っているとき。その間は書き直せない */
+  sent?: Delivery;
+}
+
+/** サーバーへの頼み */
+export interface Delivery {
+  removes: boolean;
+  /** 頼んだ時刻 */
+  at: number;
+  /** 頼んだ日。日付が空なら、この日の記事になる */
+  day: string;
+  /** サーバーの返事。まだなければ、届いたかどうか分からない */
+  answer?: Sent;
 }
 
 const PREFIX = 'asasigure:draft:';
 
 export const drafts = new Map<string, Draft>();
+/** 端末に残せず、画面だけが持っているもの */
+const unsaved = new Set<string>();
 
 function read(text: string | null): Draft | undefined {
   try {
@@ -30,16 +43,25 @@ function read(text: string | null): Draft | undefined {
 
 /** 端末にあるものを、すべて読み直す */
 export function loadDrafts() {
-  drafts.clear();
+  for (const key of drafts.keys()) if (!unsaved.has(key)) drafts.delete(key);
   try {
     for (const name of Object.keys(localStorage)) {
       if (!name.startsWith(PREFIX)) continue;
       const draft = read(localStorage.getItem(name));
-      if (draft) drafts.set(draft.key, draft);
+      if (draft && !unsaved.has(draft.key)) drafts.set(draft.key, draft);
     }
   } catch {
     // 保存を禁じた端末。書くことはできるので、save が知らせる
   }
+}
+
+/** ほかのタブが変えたあとの、いまの下書き */
+export function freshDraft(key: string): Draft | undefined {
+  if (unsaved.has(key)) return drafts.get(key);
+  const draft = read(localStorage.getItem(PREFIX + key));
+  if (draft) drafts.set(key, draft);
+  else drafts.delete(key);
+  return draft;
 }
 
 /** 別のタブで下書きが変わったら知らせる */
@@ -56,14 +78,17 @@ export function saveDraft(draft: Draft): boolean {
   drafts.set(draft.key, draft);
   try {
     localStorage.setItem(PREFIX + draft.key, JSON.stringify(draft));
+    unsaved.delete(draft.key);
     return true;
   } catch {
+    unsaved.add(draft.key);
     return false;
   }
 }
 
 export function dropDraft(key: string) {
   drafts.delete(key);
+  unsaved.delete(key);
   try {
     localStorage.removeItem(PREFIX + key);
   } catch {
