@@ -12,7 +12,7 @@ import {
 import { pictureName, pictureNames, PICTURES_MAX } from './post';
 import { shrink } from './shrink';
 import { photoAt, putPhoto, type PhotoInText } from './text';
-import { current, edit, toolButton } from './writing';
+import { current, edit, restoreCaret, toolButton } from './writing';
 
 // 記事の本文に写真を入れる所。本文には、写真の名前と添え書きの入った1行だけを書く
 
@@ -99,9 +99,16 @@ async function ask(
   dialog.returnValue = '';
   dialog.showModal();
   dialog.scrollTop = 0;
-  await new Promise((resolve) =>
-    dialog.addEventListener('close', resolve, { once: true }),
-  );
+  await new Promise((resolve) => {
+    dialog.addEventListener('close', resolve, { once: true });
+    // close は、閉じて本文に書けるようになってから、少し遅れて届く。待つと、その間に書いた文が写真より前に入る
+    dialog.querySelector('form')!.onsubmit = (event) => {
+      event.preventDefault();
+      dialog.close((event.submitter as HTMLButtonElement).value);
+      restoreCaret();
+      resolve(event);
+    };
+  });
   photo.caption = caption.value.trim();
   photo.alt = alt.value.trim();
   return dialog.returnValue as Answer;

@@ -402,3 +402,20 @@ test('公開した写真の一覧を読めなくても、写真がないとは�
   await expect(look(page)).toContainText('赤い傘');
   await expect(look(page)).not.toContainText('写真が見つかりません');
 });
+
+test('写真を入れてすぐに書いた文は、写真の下に入る', async ({ page }) => {
+  await open(page);
+  await press(page, '新しい記事');
+  await body(page).fill('前の文。');
+  await choose(page, await small());
+  await dialog(page).waitFor();
+  // ボタンの処理が終わったあと、窓が閉じた知らせ（close）が届く前に書く
+  await page.evaluate(async () => {
+    document.querySelector<HTMLButtonElement>('#photo-put')!.click();
+    for (let i = 0; i < 20; i++) await null;
+    document.execCommand('insertText', false, '後の文。');
+  });
+  await expect(body(page)).toHaveValue(
+    /^前の文。\n\n!\[\]\(\.\/photo-[0-9a-f]{12}\.\w+\)\n\n後の文。$/,
+  );
+});

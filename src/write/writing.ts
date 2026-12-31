@@ -37,14 +37,11 @@ export const current = (): Selection => ({
 /** 窓を開いて閉じると、カーソルが先頭に戻る。離れたときの所に置き直す */
 let left: Selection | undefined;
 body.addEventListener('blur', () => (left = current()));
-document.addEventListener(
-  'close',
-  () => {
-    if (left?.value !== body.value) return;
-    body.setSelectionRange(left.start, left.end);
-  },
-  true,
-);
+export function restoreCaret() {
+  if (left?.value === body.value) body.setSelectionRange(left.start, left.end);
+  left = undefined;
+}
+document.addEventListener('close', restoreCaret, true);
 function remember() {
   if (past.at(-1)?.value !== body.value) past.push(current());
   if (past.length > 200) past.shift();
