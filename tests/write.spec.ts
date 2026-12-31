@@ -540,7 +540,7 @@ test('送っている間は書き足せず、返事の前に閉じても、勝�
 
   await page.reload();
   await expect(page.locator('#sent')).toContainText('送っています');
-  await page.clock.setSystemTime(Date.now() + 2 * 60 * 1000);
+  await page.clock.setSystemTime(Date.now() + 4 * 60 * 1000);
   await page.reload();
   await expect(page.locator('#sent')).toContainText('確かめられません');
   await fits(page);
