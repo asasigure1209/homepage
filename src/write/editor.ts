@@ -127,17 +127,17 @@ function sentRow(draft: Draft) {
   if (!isStuck(sent)) {
     return row(undefined, draft, `${doing(sent)}（数分かかります）`);
   }
-  const what = sent.removes ? '削除' : '公開';
-  const line = row(
-    undefined,
-    draft,
-    `${what}できたか、確かめられません。サイトを見て、変わっていなければ戻してください。`,
-  );
-  const button = make(
-    'button',
-    'sig-button body',
-    sent.removes ? '削除をやめる' : '下書きに戻す',
-  ) as HTMLButtonElement;
+  const [caption, label] = sent.removes
+    ? [
+        '削除できたか、確かめられません。一覧に戻すと、いまの状態が分かります。',
+        '一覧に戻す',
+      ]
+    : [
+        '公開できたか、確かめられません。下書きに戻してからサイトを見て、出ていれば捨て、出ていなければもう一度公開してください。',
+        '下書きに戻す',
+      ];
+  const line = row(undefined, draft, caption);
+  const button = make('button', 'sig-button body', label) as HTMLButtonElement;
   button.type = 'button';
   button.addEventListener('click', () => {
     // ほかのタブで、もう終わっていることがある
