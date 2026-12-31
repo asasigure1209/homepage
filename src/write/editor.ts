@@ -117,18 +117,44 @@ const doing = ({ removes, answer }: Delivery) =>
       ? 'サイトから消しています'
       : '検査しています';
 
+/** 終わったかどうかを、もう待っても分からない */
+const isStuck = ({ at, answer }: Delivery) =>
+  Date.now() - at > (answer ? 30 : 1.5) * minute;
+
+/** 公開か削除を待っている原稿。確かめられないままなら、本人が下書きに戻せる */
+function sentRow(draft: Draft) {
+  const sent = draft.sent!;
+  if (!isStuck(sent)) {
+    return row(undefined, draft, `${doing(sent)}（数分かかります）`);
+  }
+  const what = sent.removes ? '削除' : '公開';
+  const line = row(
+    undefined,
+    draft,
+    `${what}できたか、確かめられません。サイトを見て、変わっていなければ戻してください。`,
+  );
+  const button = make(
+    'button',
+    'sig-button body',
+    sent.removes ? '削除をやめる' : '下書きに戻す',
+  ) as HTMLButtonElement;
+  button.type = 'button';
+  button.addEventListener('click', () => {
+    // ほかのタブで、もう終わっていることがある
+    const now = freshDraft(draft.key);
+    if (now?.sent) giveBack(now);
+    drawLists();
+    void loadPosts();
+  });
+  line.append(button);
+  return line;
+}
+
 function drawLists() {
   const all = [...drafts.values()]
     .filter(({ sent, updatedAt }) => sent || updatedAt)
     .sort((a, b) => b.updatedAt - a.updatedAt);
-  fill(
-    'sent',
-    all
-      .filter(({ sent }) => sent)
-      .map((draft) =>
-        row(undefined, draft, `${doing(draft.sent!)}（数分かかります）`),
-      ),
-  );
+  fill('sent', all.filter(({ sent }) => sent).map(sentRow));
   fill(
     'drafts',
     all
@@ -460,23 +486,6 @@ function problem(text?: string, error?: unknown) {
   );
 }
 
-/** 一度に1つだけ送る。タブが2つあっても、同じものを2回送らない */
-const LOCK = 'asasigure:send';
-
-/**
- * 頼みをサーバーに渡す。
- * 返事が来る前に画面が閉じたら、次に開いたときに、同じものをもう一度渡す。
- * サーバーは、すでにそのとおりなら何もしないので、二重にはならない
- */
-async function deliver(draft: Draft, request: Delivery) {
-  const { fields, base } = draft;
-  const answer = request.removes
-    ? await remove(base!)
-    : await publish({ ...fields, date: fields.date || request.day }, base);
-  draft.sent = { ...request, at: Date.now(), answer };
-  saveDraft(draft);
-}
-
 /** 頼みをやめて、また書き直せるようにする */
 function giveBack(draft: Draft) {
   delete draft.sent;
@@ -486,32 +495,38 @@ function giveBack(draft: Draft) {
 }
 
 async function send(draft: Draft, removes: boolean) {
-  const request = { removes, at: Date.now(), day: today() };
-  draft.sent = request;
+  const { fields, base } = draft;
+  // 返事の前に画面が閉じても、送ったことを忘れない
+  draft.sent = { removes, at: Date.now() };
   saveDraft(draft);
   // 送ったあとに書き足したものは、公開が終わると消えてしまう
   desk.inert = true;
   find('state').textContent = '送っています';
   problem();
   try {
-    await navigator.locks.request(LOCK, () => deliver(draft, request));
+    const answer = removes ? await remove(base!) : await publish(fields, base);
+    draft.sent = { removes, at: Date.now(), answer };
+    saveDraft(draft);
     if (open === draft) location.hash = '';
     else drawLists();
     clearTimeout(following);
     following = setTimeout(follow, 10_000);
   } catch (error) {
-    const reason = reasonOf(error);
     giveBack(draft);
+    const reason = reasonOf(error);
+    const text =
+      reason === 'unreachable'
+        ? `返事が届きませんでした。${removes ? '削除' : '公開'}できていることもあります。少し待ってサイトを見てから、もう一度お試しください。`
+        : refusals[reason];
     if (reason === 'changed') void loadPosts();
     if (open === draft) {
+      desk.inert = false;
       find('state').textContent = '';
-      problem(refusals[reason], error);
+      problem(text, error);
     } else {
       drawLists();
-      news(`「${named(draft)}」: ${refusals[reason]}`);
+      news(`「${named(draft)}」: ${text}`);
     }
-  } finally {
-    desk.inert = false;
   }
 }
 
@@ -605,35 +620,14 @@ async function follow() {
   for (const draft of [...drafts.values()]) {
     if (draft.sent) await followOne(draft, draft.sent);
   }
+  if (!open) drawLists();
   if ([...drafts.values()].some(({ sent }) => sent)) {
     following = setTimeout(follow, 10_000);
   }
 }
 
 async function followOne({ key }: Draft, sent: Delivery) {
-  // 送れたか分からないまま閉じたもの。ほかのタブが送っている間は、待つ
-  if (!sent.answer) {
-    return navigator.locks.request(
-      LOCK,
-      { ifAvailable: true },
-      async (lock) => {
-        const draft = lock && freshDraft(key);
-        if (!draft?.sent || draft.sent.answer) return;
-        try {
-          await deliver(draft, draft.sent);
-        } catch (error) {
-          const reason = reasonOf(error);
-          if (reason === 'signed-out') news(refusals[reason], signIn);
-          if (['signed-out', 'unreachable', 'busy'].includes(reason)) return;
-          giveBack(draft);
-          if (reason === 'changed') void loadPosts();
-          news(`「${named(draft)}」: ${refusals[reason]}`);
-        }
-        drawLists();
-      },
-    );
-  }
-
+  if (!sent.answer) return;
   const { id, commit } = sent.answer;
   let progress;
   try {
@@ -659,25 +653,16 @@ async function followOne({ key }: Draft, sent: Delivery) {
     }
     return loadPosts();
   }
-  const late = Date.now() - sent.at > 30 * minute;
-  if (progress !== 'failed' && !late) return;
+  if (progress !== 'failed') return;
 
-  const what = sent.removes ? '削除' : '公開';
   giveBack(draft);
-  if (progress === 'failed') {
-    news(
-      `${name}を${what}できませんでした。書いたものは残っています。もう一度試してもだめなら、GitHubに理由が出ています。`,
-      {
-        href: 'https://github.com/asasigure1209/homepage/actions',
-        label: 'GitHubで見る',
-      },
-    );
-  } else {
-    news(
-      `${name}の${what}を、時間内に確かめられませんでした。サイトを見て、変わっていなければ、もう一度お試しください。`,
-    );
-  }
-  drawLists();
+  news(
+    `${name}を${sent.removes ? '削除' : '公開'}できませんでした。書いたものは残っています。もう一度試してもだめなら、GitHubに理由が出ています。`,
+    {
+      href: 'https://github.com/asasigure1209/homepage/actions',
+      label: 'GitHubで見る',
+    },
+  );
 }
 
 /* ---- 画面の行き来 ---- */
@@ -720,6 +705,7 @@ function route() {
   const left = open;
   if (left) leave(left);
   open = next;
+  desk.inert = false;
   if (settings.open) settings.close();
   page.hidden = Boolean(open);
   desk.hidden = !open;

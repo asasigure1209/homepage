@@ -247,29 +247,44 @@ function hold(server: { wait: Promise<void> }) {
   return release;
 }
 
-test('送っている間は書き足せず、閉じても、開き直すと同じものを送り直す', async ({
+test('送っている間は書き足せず、返事の前に閉じても、勝手に送り直さない', async ({
   page,
 }) => {
-  const server = await open(page);
-  await press(page, '新しく書く');
-  await title(page).fill('傘の話');
-  await body(page).fill('本文');
+  const server = await open(page, { hash: '#post-rain' });
+  await body(page).fill('書き直しました。');
   await toLook(page);
-  await press(page, '記事の設定');
-  await press(page, '散歩');
-  await press(page, '閉じる');
-
   hold(server);
-  await press(page, '公開する');
+  await press(page, '変更を公開する');
   await expect.poll(() => server.asked.length).toBe(1);
   await expect(page.locator('#desk')).toHaveAttribute('inert');
 
-  server.wait = Promise.resolve();
   await page.reload();
-  await expect(page.locator('#sent')).toContainText('検査しています');
-  expect(server.asked).toHaveLength(2);
-  expect(server.asked[1]).toEqual(server.asked[0]);
-  expect(server.asked[0].body.fields.date).toMatch(/^\d{4}-\d\d-\d\d$/);
+  await expect(page.locator('#sent')).toContainText('送っています');
+  await page.clock.setSystemTime(Date.now() + 2 * 60 * 1000);
+  await page.reload();
+  await expect(page.locator('#sent')).toContainText('確かめられません');
+  await fits(page);
+  expect(server.asked).toHaveLength(1);
+
+  await press(page, '下書きに戻す');
+  await page.locator('#drafts').getByRole('link').click();
+  await expect(body(page)).toHaveValue('書き直しました。');
+});
+
+test('返事の途中で切れたら、書いたものを残して知らせる', async ({ page }) => {
+  await open(page, { hash: '#post-rain' });
+  await body(page).fill('書き直しました。');
+  await toLook(page);
+  await page.route('**/api/posts', (route) =>
+    route.fulfill({ body: '{"id":"ra', contentType: 'application/json' }),
+  );
+  await press(page, '変更を公開する');
+  await expect(page.getByRole('alert')).toContainText('返事が届きませんでした');
+  await toWrite(page);
+  await body(page).fill('出すつもりのない文。');
+  await page.goto('/write/');
+  await expect(page.locator('#sent')).toBeHidden();
+  await expect(page.locator('#drafts')).toContainText('出すつもりのない文');
 });
 
 test('送っている間に一覧に戻っても、公開できなかったことを知らせる', async ({
@@ -284,6 +299,11 @@ test('送っている間に一覧に戻っても、公開できなかったこ�
   await press(page, '変更を公開する');
   await page.goBack();
   await expect(page.locator('#sent')).toContainText('送っています');
+  // 待っている間も、ほかの記事を書ける
+  await press(page, '新しく書く');
+  await title(page).pressSequentially('次');
+  await expect(title(page)).toHaveValue('次');
+  await press(page, '戻る');
   release();
   await expect(page.locator('#news')).toContainText('ひとつ前の公開');
   await expect(page.locator('#drafts')).toContainText('書き直しました');
@@ -326,7 +346,9 @@ test('公開の進みを聞けないだけなら、下書きに戻さない', as
   const asked = page.waitForResponse('**/api/posts/progress?*');
   await page.reload();
   await asked;
-  await expect(page.locator('#sent')).toContainText('検査しています');
+  await expect(
+    page.getByRole('button', { name: '下書きに戻す' }),
+  ).toBeVisible();
   await expect(page.locator('#drafts')).toBeHidden();
   server.progress = 'live';
   await page.reload();

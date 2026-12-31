@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { withoutBody } from '../scripts/article.mjs';
 import { expect, test } from './test';
 import { globSync } from 'node:fs';
 
@@ -19,14 +20,17 @@ for (const path of pages) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
 
-    await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-
     // 記事の本文は、書いた人のもの。書いてあることで公開を止めないように、除いて調べる。
     // 本文の見た目は、write.spec.ts が決まった原稿で調べる
-    await page
-      .locator('article > :not(header, footer)')
-      .evaluateAll((parts) => parts.forEach((part) => part.remove()));
+    await page.route('**/blog/*/', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body: withoutBody(await response.text()),
+      });
+    });
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
     const overflow = await page.evaluate(
       () =>

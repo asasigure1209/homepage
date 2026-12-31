@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
+import { withoutBody } from './article.mjs';
 
 const built = '.vercel/output';
 const kept = `${built}-kept`;
@@ -22,10 +23,7 @@ after(() => rmSync(dist, { recursive: true }));
 const pagesIn = (dir) =>
   globSync('**/*.html', { cwd: dir }).map((file) => ({
     file,
-    html: readFileSync(join(dir, file), 'utf8').replace(
-      /(<article[^]*?<\/header>)[^]*(<footer[^]*<\/article>)/,
-      '$1$2',
-    ),
+    html: withoutBody(readFileSync(join(dir, file), 'utf8')),
   }));
 
 function brokenLinks(dir) {

@@ -19,9 +19,7 @@ export interface Delivery {
   removes: boolean;
   /** 頼んだ時刻 */
   at: number;
-  /** 頼んだ日。日付が空なら、この日の記事になる */
-  day: string;
-  /** サーバーの返事。まだなければ、届いたかどうか分からない */
+  /** サーバーの返事。まだなければ、送っている途中か、返事の前に画面が閉じた */
   answer?: Sent;
 }
 

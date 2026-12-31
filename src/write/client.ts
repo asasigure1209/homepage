@@ -9,7 +9,7 @@ export class RefusedByServer extends Error {
 }
 
 async function ask(path: string, method = 'GET', body?: unknown) {
-  let response;
+  let response, text;
   try {
     response = await fetch(path, {
       method,
@@ -17,17 +17,26 @@ async function ask(path: string, method = 'GET', body?: unknown) {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(60_000),
     });
+    // 返事の途中で切れることもある
+    text = await response.text();
   } catch {
     throw new RefusedByServer('unreachable');
   }
-  if (response.ok) return response;
+  if (response.ok) return text;
   if (response.status === 401) throw new RefusedByServer('signed-out');
-  const { refusal } = await response.json().catch(() => ({}));
-  throw new RefusedByServer(refusal ?? 'unreachable');
+  throw new RefusedByServer(parse<{ refusal: Refusal }>(text).refusal);
+}
+
+function parse<T>(text: string): T {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new RefusedByServer('unreachable');
+  }
 }
 
 const answer = async <T>(...asked: Parameters<typeof ask>): Promise<T> =>
-  (await ask(...asked)).json();
+  parse(await ask(...asked));
 
 export const fetchPosts = () => answer<Post[]>('/api/posts');
 
@@ -42,5 +51,5 @@ export const fetchProgress = async (commit: string) =>
     .progress;
 
 /** 公開したときと同じ見た目のページ */
-export const fetchPreview = async (fields: Fields) =>
-  (await ask('/write/preview', 'POST', fields)).text();
+export const fetchPreview = (fields: Fields) =>
+  ask('/write/preview', 'POST', fields);
