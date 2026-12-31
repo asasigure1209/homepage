@@ -1,6 +1,4 @@
-import { fetchPreview } from './client';
 import { find } from './dom';
-import { opened } from './drafts';
 import { problem, reasonOf, refusals } from './notice';
 
 // 見た目の確認。パソコンでは書いている横に、スマホでは切り替えて出す
@@ -14,24 +12,28 @@ let asked = 0;
 let previewFailed = false;
 let later: ReturnType<typeof setTimeout>;
 
+/** 開いているものの、公開したときの見た目を頼む。開いていなければ undefined */
+let source: () => Promise<string> | undefined = () => undefined;
+export const previewFrom = (ask: typeof source) => {
+  source = ask;
+};
+
 export function drawPreview(delay = 600) {
   if (!isLooking()) return;
   clearTimeout(later);
   later = setTimeout(async () => {
     const order = ++asked;
-    // 待っている間に、一覧に戻っていることがある
-    if (!opened) return;
     let html;
     try {
-      html = await fetchPreview(opened.section, opened.fields);
+      html = await source();
     } catch (error) {
       if (order !== asked) return;
       problem(refusals[reasonOf(error)], error);
       previewFailed = true;
       return;
     }
-    // 先に頼んだものが、あとから届くことがある
-    if (order !== asked) return;
+    // 待っている間に、一覧に戻っていることがある。先に頼んだものが、あとから届くこともある
+    if (!html || order !== asked) return;
     if (previewFailed) problem();
     previewFailed = false;
     showPreview(html);
@@ -62,7 +64,7 @@ export function look(on: boolean) {
 }
 find('look').addEventListener('click', () => look(true));
 find('write').addEventListener('click', () => look(false));
-wide.addEventListener('change', () => opened && drawPreview(0));
+wide.addEventListener('change', () => drawPreview(0));
 
 /** 前に開いた原稿を、見せない */
 export function clearPreview() {

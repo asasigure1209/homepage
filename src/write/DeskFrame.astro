@@ -1,0 +1,178 @@
+---
+// 書く所の枠。書く所と、公開したときの見た目を、並べるか切り替える。動きは frame.ts が付ける
+import { Button } from '../sigureni';
+import '../sigureni/form.css';
+import { sectionNames, type Section } from './post';
+
+interface Props {
+  section: Section;
+}
+
+const { section } = Astro.props;
+---
+
+<main class="desk" id="desk" data-section={section} hidden>
+  <div class="bar">
+    <Button variant="quiet" id="back">
+      戻る
+    </Button>
+    <p class="caption sig-muted" id="state" role="status"></p>
+    <span class="to-look">
+      <Button id="look">見た目の確認</Button>
+    </span>
+    <button
+      type="button"
+      class="sig-menu-button"
+      aria-label="そのほかの操作"
+      popovertarget="more"
+      style="anchor-name: --more"
+    >
+      <svg class="sig-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"></path>
+      </svg>
+    </button>
+    <div class="sig-menu" id="more" popover style="position-anchor: --more">
+      <slot name="menu" />
+      <button type="button" class="sig-menu__item body" id="discard"></button>
+      <button type="button" class="sig-menu__item body" id="remove">
+        {sectionNames[section]}を削除する
+      </button>
+    </div>
+  </div>
+
+  <div class="sig-notice sig-notice--danger" id="problem" role="alert" hidden>
+    <p class="body"></p>
+    <form method="post" action="/api/auth/login" hidden>
+      <Button type="submit">GitHubでログイン</Button>
+    </form>
+  </div>
+
+  <div class="sides">
+    <div class="paper">
+      <slot />
+    </div>
+    <section class="looks" aria-label="見た目の確認">
+      <div class="bar">
+        <span class="to-write">
+          <Button variant="quiet" id="write">
+            戻る
+          </Button>
+        </span>
+        <slot name="settings" />
+        <Button variant="primary" id="publish">
+          公開する
+        </Button>
+      </div>
+      <slot name="looks" />
+      <iframe
+        id="preview"
+        title="公開したときの見た目"
+        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      ></iframe>
+    </section>
+  </div>
+</main>
+
+<dialog class="sig-dialog" id="sure" aria-labelledby="sure-name">
+  <form method="dialog">
+    <h2 class="title" id="sure-name"></h2>
+    <p class="reading sig-soft" id="sure-note"></p>
+    <Button variant="danger" type="submit" value="yes" id="sure-yes" />
+    <Button type="submit" value="no" id="sure-no">
+      やめる
+    </Button>
+  </form>
+</dialog>
+
+<style>
+  /* 上に操作、残りはすべて紙。紙の中だけがスクロールする */
+  .desk {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--visible-height, 100dvh);
+    background: var(--page);
+  }
+  /* 書いている間は、ページがスクロールしない。スクロールバーの分も使う */
+  :global(html:has(#desk:not([hidden]))) {
+    scrollbar-gutter: auto;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    padding: var(--space-8) var(--space-16);
+  }
+  .bar :global(.sig-button) {
+    flex: none;
+    width: auto;
+    padding-inline: var(--space-12);
+  }
+  .bar .sig-menu-button {
+    flex: none;
+    margin: 0;
+  }
+  #remove {
+    color: var(--danger);
+  }
+  #state {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #problem {
+    margin: 0 var(--space-16) var(--space-8);
+  }
+  .sides {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .paper,
+  .looks {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .looks .bar {
+    justify-content: flex-end;
+  }
+  .to-write {
+    margin-right: auto;
+  }
+  #preview {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+  }
+  @media (max-width: 899px) {
+    .desk:not([data-looking]) .looks,
+    .desk[data-looking] .paper,
+    .desk[data-looking] > .bar {
+      display: none;
+    }
+  }
+  @media (min-width: 900px) {
+    .sides {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .looks {
+      border-left: 1px solid var(--line);
+    }
+    .to-look,
+    .to-write {
+      display: none;
+    }
+  }
+
+  dialog form {
+    display: grid;
+    gap: var(--space-24);
+  }
+</style>

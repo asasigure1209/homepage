@@ -1,3 +1,4 @@
+import { fetchPreview, publish, remove } from './client';
 import { follow, send } from './delivery';
 import { rememberDevice } from './device';
 import { find } from './dom';
@@ -12,18 +13,17 @@ import {
   type Draft,
 } from './drafts';
 import { toFile } from './file';
+import { beforeMenu, closeDesk, makeSure, onMenu, showDesk } from './frame';
 import { drawLists, loadPosts, posts } from './lists';
 import { problem, say } from './notice';
 import { bodyMax, nameOf, sectionNames, today } from './post';
-import { clearPreview, drawPreview, look } from './preview';
+import { clearPreview, drawPreview, look, previewFrom } from './preview';
 import { section } from './section';
 import { closeSettings, openSettings } from './settings';
 import { body, fillPaper, title } from './writing';
 
 // 書く画面の入り口。一覧と書く所を行き来し、公開などの操作を受ける
 
-const desk = find('desk');
-const page = document.querySelector<HTMLElement>('.page')!;
 const publishButton = find<HTMLButtonElement>('publish');
 
 /* ---- 公開と、そのほかの操作 ---- */
@@ -50,31 +50,17 @@ publishButton.addEventListener('click', () => {
     openSettings();
     return find('kind').focus();
   }
-  void send(opened, false);
+  const draft = opened;
+  void send({
+    set: [draft],
+    removes: false,
+    ask: async () => [await publish(section, draft.fields, draft.base)],
+    isOpen: () => opened === draft,
+  });
 });
 
-const sure = find<HTMLDialogElement>('sure');
-/** 元に戻せない操作の前に、1回だけ確かめる */
-function makeSure(name: string, note: string, yes: string) {
-  find('sure-name').textContent = name;
-  find('sure-note').textContent = note;
-  find('sure-yes').textContent = yes;
-  sure.returnValue = '';
-  sure.showModal();
-  find('sure-no').focus();
-  return new Promise<boolean>((resolve) => {
-    sure.addEventListener('close', () => resolve(sure.returnValue === 'yes'), {
-      once: true,
-    });
-  });
-}
-
-const more = find('more');
 const act = (id: string, work: (draft: Draft) => unknown) =>
-  find(id).addEventListener('click', () => {
-    more.hidePopover();
-    if (opened) void work(opened);
-  });
+  onMenu(id, () => opened && work(opened));
 
 act('copy', async ({ fields }) => {
   try {
@@ -105,7 +91,7 @@ act('discard', async (draft) => {
       );
   if (!yes) return;
   dropDraft(draft.key);
-  location.hash = '';
+  closeDesk();
 });
 act('remove', async (draft) => {
   const yes = await makeSure(
@@ -115,15 +101,18 @@ act('remove', async (draft) => {
       : 'サイトから消えます。',
     '削除する',
   );
-  if (yes) await send(draft, true);
+  if (!yes) return;
+  await send({
+    set: [draft],
+    removes: true,
+    ask: async () => [await remove(section, draft.base!)],
+    isOpen: () => opened === draft,
+  });
 });
-more.addEventListener('beforetoggle', () => {
-  const changed = Boolean(opened?.updatedAt);
-  const discard = find('discard');
-  discard.textContent = opened?.base ? '変更を取り消す' : '下書きを捨てる';
-  discard.hidden = !changed;
-  find('remove').hidden = !opened?.base;
-});
+beforeMenu(() => ({
+  changed: Boolean(opened?.updatedAt),
+  published: Boolean(opened?.base),
+}));
 
 /* ---- 画面の行き来 ---- */
 
@@ -164,10 +153,8 @@ function route() {
   const left = opened;
   if (left) leave(left);
   setOpened(next);
-  desk.inert = false;
   closeSettings();
-  page.hidden = Boolean(opened);
-  desk.hidden = !opened;
+  showDesk(Boolean(opened));
   problem();
   say('');
   if (!opened) {
@@ -191,9 +178,6 @@ find('new').addEventListener('click', () => {
   // 押した流れのまま移ると、スマホのキーボードも一緒に出る
   title.focus();
 });
-find('back').addEventListener('click', () => {
-  location.hash = '';
-});
 addEventListener('hashchange', route);
 onDraftsChanged(section, (key) => {
   if (!opened) {
@@ -204,24 +188,13 @@ onDraftsChanged(section, (key) => {
   if (opened?.key !== key) return;
   const changed = drafts.get(key);
   if (!changed || changed.sent) {
-    location.hash = '';
-    return;
+    return closeDesk();
   }
   setOpened(changed);
   fillDesk();
 });
 
-// キーボードが出ている間は、残りの高さに合わせる
-if (window.visualViewport) {
-  const view = window.visualViewport;
-  const fit = () =>
-    document.documentElement.style.setProperty(
-      '--visible-height',
-      `${view.height}px`,
-    );
-  view.addEventListener('resize', fit);
-  fit();
-}
+previewFrom(() => opened && fetchPreview(section, opened.fields));
 
 rememberDevice(true);
 // 端末が空きを作るときに、下書きを消さないように頼む
