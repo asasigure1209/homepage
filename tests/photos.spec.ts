@@ -65,9 +65,13 @@ async function open(page: Page, hash = '') {
   await context.route('**/photo/pictures.json', (route) =>
     route.fulfill({
       json: {
-        pond: { small: '/icon.png', large: '/icon.png', width: 40, height: 40 },
+        pond: { small: '/pond.jpg', large: '/pond.jpg', width: 60, height: 90 },
       },
     }),
+  );
+  const tall = await phonePhoto({ width: 60, height: 90 });
+  await context.route('**/pond.jpg', (route) =>
+    route.fulfill({ body: tall, contentType: 'image/jpeg' }),
   );
   await page.goto(`/write/photo/${hash}`);
   await expect(page.locator('#posts-state')).toBeHidden();
@@ -325,10 +329,20 @@ test('公開した写真を、直して消せる', async ({ page }) => {
   await expect(cards(page).getByLabel('URLの名前')).toBeHidden();
   await expect(page.getByRole('button', { name: '写真を足す' })).toBeHidden();
   await cards(page).getByLabel('撮影日').fill('2025-05-05');
+  // 直しかけを開き直しても、画像が出る
+  await expect(page.getByText('保存しました')).toBeVisible();
+  await page.reload();
+  await expect(cards(page).getByLabel('撮影日')).toHaveValue('2025-05-05');
+  await expect(cards(page).locator('img')).toBeVisible();
+  await keepsRatio(page);
   await toLook(page);
   await expect(page.getByText('車のナンバー')).toBeHidden();
   await expect(page.frameLocator('#preview').locator('figure')).toContainText(
     '2025年5月5日',
+  );
+  await expect(page.frameLocator('#preview').locator('img')).toHaveAttribute(
+    'src',
+    '/pond.jpg',
   );
   await fits(page);
   await press(page, '変更を公開する');

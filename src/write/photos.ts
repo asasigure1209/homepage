@@ -259,19 +259,27 @@ async function takeOut(key: string) {
 
 /* ---- 書く所 ---- */
 
+/** カードに画像を出す。公開した写真の画像は、あとから届くことがある */
+function drawImages() {
+  for (const draft of shown) {
+    const picture = imageOf(draft);
+    const image = cards.querySelector<HTMLImageElement>(
+      `[data-key="${draft.key}"] img`,
+    );
+    if (!picture || !image?.hidden) continue;
+    image.src = picture.large;
+    image.width = picture.width;
+    image.height = picture.height;
+    image.style.setProperty('--ratio', `${picture.width / picture.height}`);
+    image.hidden = false;
+  }
+}
+
 function cardOf({ key, fields, base }: Draft, index: number, count: number) {
   const card = (template.content.cloneNode(true) as DocumentFragment)
     .firstElementChild as HTMLElement;
   card.dataset.key = key;
   card.ariaLabel = count > 1 ? `${index + 1}枚めの写真` : '写真';
-  const image = card.querySelector('img')!;
-  const picture = imageOf({ key, fields, base } as Draft);
-  if (picture) {
-    image.src = picture.large;
-    image.width = picture.width;
-    image.height = picture.height;
-    image.style.setProperty('--ratio', String(picture.width / picture.height));
-  } else image.remove();
   for (const part of card.querySelectorAll<HTMLElement>('[data-new]')) {
     part.hidden = Boolean(base);
   }
@@ -309,6 +317,7 @@ function show(next: Draft[]) {
   cards.replaceChildren(
     ...next.map((draft, index) => cardOf(draft, index, next.length)),
   );
+  drawImages();
   find('add-more').hidden = !isNew();
   find('caution').hidden = !isNew();
   publishButton.textContent = !isNew()
@@ -402,5 +411,9 @@ void navigator.storage?.persist?.();
 loadDrafts(section);
 await loadPictures((key) => drafts.has(key));
 route();
-void loadPosts().then(route);
+void loadPosts().then(() => {
+  route();
+  drawImages();
+  drawPreview(0);
+});
 void follow();
