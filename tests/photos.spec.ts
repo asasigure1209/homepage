@@ -65,11 +65,16 @@ async function open(page: Page, hash = '') {
   await context.route('**/photo/pictures.json', (route) =>
     route.fulfill({
       json: {
-        pond: { small: '/pond.jpg', large: '/pond.jpg', width: 60, height: 90 },
+        pond: {
+          small: '/pond.jpg',
+          large: '/pond.jpg',
+          width: 800,
+          height: 1200,
+        },
       },
     }),
   );
-  const tall = await phonePhoto({ width: 60, height: 90 });
+  const tall = await phonePhoto({ width: 800, height: 1200 });
   await context.route('**/pond.jpg', (route) =>
     route.fulfill({ body: tall, contentType: 'image/jpeg' }),
   );
