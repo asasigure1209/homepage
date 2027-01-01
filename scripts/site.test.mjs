@@ -102,7 +102,7 @@ test('公開すると、見本が消えて検索結果に載る', async () => {
   assert.deepEqual(brokenLinks(published), []);
   for (const { file, html } of pagesIn(published)) {
     const card =
-      /property="og:image" content="https:\/\/asasigure\.com([^"]+)"/;
+      /property="og:image" content="https:\/\/asasigure\.com([^"?]+)(?:\?[^"]*)?"/;
     const path = card.exec(html)?.[1];
     assert.ok(
       path && existsSync(join(published, path)),

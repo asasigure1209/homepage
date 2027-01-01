@@ -13,7 +13,8 @@ interface Props {
   hidden?: boolean;
 }
 
-const { title, description, image = '/og.png', hidden } = Astro.props;
+// 絵を変えたら v も変える。X などは、同じ URL の画像を読み直さない
+const { title, description, image = '/og.png?v=2', hidden } = Astro.props;
 const url = new URL(Astro.url.pathname, Astro.site);
 ---
 
